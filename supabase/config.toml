@@ -1,0 +1,15 @@
+# Konfigurasi Supabase CLI. Isi project_id dengan project ref Anda (opsional, untuk `supabase link`).
+project_id = "lcegyldusgbbtdeoerqx"
+
+[api]
+enabled = true
+schemas = ["public"]
+
+[auth]
+enable_signup = false              # TIDAK ada registrasi publik
+enable_anonymous_sign_ins = false
+minimum_password_length = 10
+
+# Tracking publik: tanpa JWT, dilindungi validasi token + rate limit di dalam fungsi
+[functions.track-order]
+verify_jwt = false

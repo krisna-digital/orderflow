@@ -1,0 +1,94 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --c-app: 248 250 252;
+  --c-surface: 255 255 255;
+  --c-subtle: 241 245 249;
+  --c-line: 226 232 240;
+  --c-ink: 31 41 55;
+  --c-muted: 100 116 139;
+  --c-brand: 37 99 235;
+  --c-brand-hover: 29 78 216;
+  --c-brand-soft: 219 234 254;
+  --c-danger: 220 38 38;
+  --st-waiting: 100 116 139;
+  --st-processing: 37 99 235;
+  --st-hold: 234 88 12;
+  --st-check: 8 145 178;
+  --st-ready: 5 150 105;
+  --st-done: 22 163 74;
+  --st-cancel: 220 38 38;
+  color-scheme: light;
+}
+.dark {
+  --c-app: 17 20 24;
+  --c-surface: 25 29 35;
+  --c-subtle: 34 39 47;
+  --c-line: 48 55 65;
+  --c-ink: 232 236 241;
+  --c-muted: 148 158 171;
+  --c-brand: 59 130 246;
+  --c-brand-hover: 96 165 250;
+  --c-brand-soft: 30 41 70;
+  --c-danger: 248 113 113;
+  --st-waiting: 160 170 184;
+  --st-processing: 96 165 250;
+  --st-hold: 251 146 60;
+  --st-check: 34 211 238;
+  --st-ready: 52 211 153;
+  --st-done: 74 222 128;
+  --st-cancel: 248 113 113;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: auto; }
+  body {
+    @apply bg-app text-ink font-sans antialiased;
+    font-size: clamp(15px, 0.9rem + 0.15vw, 16px);
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* 16px pada input mencegah zoom otomatis iOS */
+  input, select, textarea { font-size: 16px; }
+  :focus-visible { @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-app; }
+  h1 { font-size: clamp(1.25rem, 1.05rem + 1vw, 1.75rem); line-height: 1.25; }
+  h2 { font-size: clamp(1.05rem, 0.98rem + 0.4vw, 1.25rem); line-height: 1.3; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold
+      transition active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 select-none;
+  }
+  .btn-primary { @apply btn bg-brand text-white hover:bg-brand-hover; }
+  .btn-secondary { @apply btn border border-line bg-surface text-ink hover:bg-subtle; }
+  .btn-ghost { @apply btn text-ink hover:bg-subtle; }
+  .btn-danger { @apply btn bg-danger text-white hover:opacity-90; }
+  .btn-sm { @apply min-h-[40px] px-3 text-sm; }
+  .btn-lg { @apply min-h-[48px] px-5 text-base; }
+  .input {
+    @apply block min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 py-2 text-ink
+      placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30
+      disabled:bg-subtle disabled:opacity-70;
+  }
+  .card { @apply min-w-0 rounded-2xl border border-line bg-surface; }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+  .hint { @apply mt-1 text-xs text-muted; }
+  .err { @apply mt-1 text-xs text-danger; }
+  .scroll-x { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+}
+
+/* Cetak nota */
+@media print {
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+}
+.print-only { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
