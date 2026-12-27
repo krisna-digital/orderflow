@@ -48,7 +48,7 @@ export async function fetchSummary(from: Date, to: Date): Promise<ReportSummary>
 export async function fetchReportRows(from: Date, to: Date): Promise<OrderRow[]> {
   const rows: OrderRow[] = []
   for (let start = 0; ; start += 1000) {
-    const res = await supabase.from('orders').select('*, category:order_categories(name)')
+    const res = await supabase.from('orders').select('*')
       .eq('is_draft', false).is('deleted_at', null)
       .gte('received_at', from.toISOString()).lt('received_at', to.toISOString())
       .order('received_at').order('seq').range(start, start + 999)
@@ -59,12 +59,12 @@ export async function fetchReportRows(from: Date, to: Date): Promise<OrderRow[]>
   return rows
 }
 
-const HEAD = ['No. Order', 'Diterima', 'Pelanggan', 'Kategori', 'Pekerjaan', 'Jumlah', 'Status', 'Prioritas',
+const HEAD = ['No. Antrean', 'Diterima', 'Nama', 'Nama Pesanan', 'Tempat PKL', 'Status', 'Prioritas',
   'Deadline', 'Selesai', 'Total', 'DP', 'Sisa', 'Status Bayar']
 
 export function reportMatrix(rows: OrderRow[]): (string | number)[][] {
   return rows.map((o) => [
-    o.order_code, formatDateTime(o.received_at), o.customer_name, o.category?.name ?? '-', o.job_name, o.quantity,
+    o.order_code, formatDateTime(o.received_at), o.customer_name ?? '-', o.job_name ?? '-', o.pkl_place ?? '-',
     STATUS_META[o.status].label, PRIORITY_META[o.priority].label, formatDateTime(o.deadline),
     formatDateTime(o.completed_at), Number(o.total), Number(o.down_payment), Number(o.balance), PAYMENT_LABEL[o.payment_status],
   ])
@@ -98,8 +98,8 @@ export async function exportXlsx(rows: OrderRow[], summary: ReportSummary | null
   if (summary) {
     const s = XLSX.utils.aoa_to_sheet([
       ['Ringkasan', 'Nilai'],
-      ['Pesanan masuk', summary.incoming], ['Pesanan selesai', summary.completed],
-      ['Pesanan tertunda', summary.on_hold], ['Pesanan terlambat', summary.late], ['Pesanan dibatalkan', summary.cancelled],
+      ['Antrean masuk', summary.incoming], ['Selesai', summary.completed],
+      ['Tertunda', summary.on_hold], ['Terlambat', summary.late], ['Dibatalkan', summary.cancelled],
       ['Rata-rata waktu pengerjaan', formatDuration(summary.avg_production_seconds)],
       ['Total transaksi', Number(summary.total_transaction)], ['Total pembayaran', Number(summary.total_paid)],
       ['Sisa pembayaran', Number(summary.total_balance)],
@@ -114,7 +114,7 @@ export async function exportPdf(rows: OrderRow[], summary: ReportSummary | null,
   const { jsPDF } = await import('jspdf')
   const autoTable = (await import('jspdf-autotable')).default
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
-  doc.setFontSize(14); doc.text('KRISNA DIGITAL — Laporan Pesanan', 40, 40)
+  doc.setFontSize(14); doc.text('KRISNA ORDER FLOW - Laporan Antrean Laporan PKL', 40, 40)
   doc.setFontSize(10); doc.text(title, 40, 58)
   let y = 74
   if (summary) {

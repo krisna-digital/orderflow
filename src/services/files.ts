@@ -1,22 +1,30 @@
 import { supabase } from '../lib/supabase'
 import { safeFileName } from '../lib/format'
-import type { Attachment } from '../types/db'
+import { checkUpload } from '../../supabase/functions/_shared/submission'
+import type { Attachment, AttachmentKind } from '../types/db'
 
 const BUCKET = 'order-files'
-export const MAX_FILE_BYTES = 50 * 1024 * 1024
+/** Batas mengikuti aturan lampiran bersama (gambar/PDF, tanpa video). */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024
 
-export async function uploadAttachments(orderId: string, files: File[]): Promise<{ ok: number; failed: string[] }> {
+export interface UploadFile {
+  file: File
+  kind: AttachmentKind
+}
+
+export async function uploadAttachments(orderId: string, items: UploadFile[]): Promise<{ ok: number; failed: string[] }> {
   let ok = 0
   const failed: string[] = []
-  for (const file of files) {
-    if (file.size > MAX_FILE_BYTES) { failed.push(`${file.name} (maks 50 MB)`); continue }
-    const path = `${orderId}/${crypto.randomUUID()}-${safeFileName(file.name)}`
+  for (const { file, kind } of items) {
+    const invalid = checkUpload(file.name, file.type, file.size, kind)
+    if (invalid) { failed.push(invalid); continue }
+    const path = `${orderId}/${kind}/${crypto.randomUUID()}-${safeFileName(file.name)}`
     const up = await supabase.storage.from(BUCKET).upload(path, file, {
       contentType: file.type || 'application/octet-stream', upsert: false,
     })
     if (up.error) { failed.push(`${file.name} (${up.error.message})`); continue }
     const ins = await supabase.from('order_attachments').insert({
-      order_id: orderId, storage_path: path, file_name: file.name,
+      order_id: orderId, kind, storage_path: path, file_name: file.name,
       mime_type: file.type || null, size_bytes: file.size,
     })
     if (ins.error) {
@@ -43,4 +51,4 @@ export async function deleteAttachment(a: Attachment): Promise<void> {
 }
 
 export const isImage = (a: { mime_type: string | null; file_name: string }): boolean =>
-  Boolean(a.mime_type?.startsWith('image/')) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(a.file_name)
+  Boolean(a.mime_type?.startsWith('image/')) || /\.(png|jpe?g|gif|webp|bmp|heic|heif|avif)$/i.test(a.file_name)

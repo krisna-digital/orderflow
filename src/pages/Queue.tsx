@@ -33,7 +33,7 @@ export default function Queue() {
   return (
     <div className="mx-auto max-w-5xl">
       {actions.dialogs}
-      <PageHeader title="Antrean FIFO" subtitle="Urutan ditentukan database: prioritas, lalu waktu masuk (yang pertama masuk dikerjakan lebih dulu)."
+      <PageHeader title="Antrean Laporan PKL" subtitle="Urutan ditentukan database: prioritas, lalu waktu masuk (yang pertama masuk dikerjakan lebih dulu)."
         actions={<Button size="lg" icon={Play} disabled={!head} onClick={() => setTakeOpen(true)}>Ambil pekerjaan berikutnya</Button>} />
 
       {board.error && <ErrorState message={board.error} onRetry={() => void board.reload()} />}
@@ -41,8 +41,8 @@ export default function Queue() {
       <div className="space-y-4">
         <Section title={`Antrean menunggu (${waiting.length})`} icon={ListOrdered}>
           {board.loading ? <div className="grid gap-3 md:grid-cols-2"><Skeleton className="h-36" /><Skeleton className="h-36" /></div>
-            : waiting.length === 0 ? <EmptyState icon={Inbox} title="Antrean kosong" text="Semua pesanan sudah diproses atau belum ada pesanan baru."
-              action={<Link to="/orders/new" className="btn-primary">Tambah pesanan</Link>} />
+            : waiting.length === 0 ? <EmptyState icon={Inbox} title="Antrean kosong" text="Semua data sudah diproses atau belum ada pendaftaran baru."
+              action={<Link to="/orders/new" className="btn-primary">Tambah data</Link>} />
               : <div className="grid gap-3 md:grid-cols-2">{waiting.map((o) => <OrderCard key={o.id} order={o} actions={actions} onOpen={setQuick} showPosition />)}</div>}
         </Section>
 
@@ -63,7 +63,7 @@ export default function Queue() {
               {drafts.data!.map((d) => (
                 <li key={d.id} className="flex flex-col gap-2 rounded-xl border border-line p-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1"><p className="font-mono text-xs font-semibold text-brand">{d.order_code}</p>
-                    <p className="truncate font-semibold">{d.customer_name} — {d.job_name}</p><p className="text-xs text-muted">Dibuat {formatDateTime(d.created_at)}</p></div>
+                    <p className="truncate font-semibold">{d.customer_name || 'Tanpa nama'} — {d.job_name || d.pkl_place || 'Tanpa nama pesanan'}</p><p className="text-xs text-muted">Dibuat {formatDateTime(d.created_at)}</p></div>
                   <div className="flex gap-2">
                     <Link to={`/orders/${d.id}/edit`} className="btn-secondary btn-sm">Ubah</Link>
                     <Button size="sm" icon={ArrowDownToLine} onClick={async () => { try { await publishDraft(d.id); toast('Draft dipublikasikan ke antrean'); reloadAll() } catch (e) { toast(errMsg(e), 'error') } }}>Publikasikan</Button>
@@ -79,7 +79,7 @@ export default function Queue() {
       <QuickView order={quick} onClose={() => setQuick(null)} actions={actions} />
 
       <ConfirmDialog open={takeOpen} title="Ambil pekerjaan berikutnya?" confirmLabel="Ya, kerjakan"
-        message={head && <span>Antrean teratas: <b>{head.order_code}</b> · {head.customer_name} — {head.job_name}. Status berubah menjadi Sedang dikerjakan.</span>}
+        message={head && <span>Antrean teratas: <b>{head.order_code}</b> · {head.customer_name || 'Tanpa nama'} — {head.job_name || head.pkl_place || 'Tanpa nama pesanan'}. Status berubah menjadi Sedang dikerjakan.</span>}
         onConfirm={async () => {
           const o = await takeNext()
           setTakeOpen(false)

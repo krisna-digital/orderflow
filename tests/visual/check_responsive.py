@@ -23,15 +23,18 @@ SESSION = {"access_token": JWT, "refresh_token": "r", "token_type": "bearer", "e
 
 def order(i, status="waiting", pos=None, prio="normal"):
     return {"id": f"00000000-0000-0000-0000-00000000000{i}", "seq": i, "order_code": f"KD-261219-00{i}",
-            "customer_name": f"Pelanggan dengan Nama Yang Sangat Panjang Sekali Nomor {i}", "customer_phone": "081234567890",
-            "category_id": "c1", "job_name": f"Spanduk grand opening toko ukuran besar {i}", "specification": "Full color laminasi doff",
-            "size": "3 x 1 m", "material": "Flexi 280gr", "quantity": 2, "color": "Full color", "notes": "Catatan", "admin_notes": None,
+            "customer_name": f"Siswa dengan Nama Yang Sangat Panjang Sekali Nomor {i}", "customer_phone": "081234567890",
+            "job_name": f"Hotel Training Bintang Lima Nomor {i}", "class_no": "XII PH 1 / 12", "competency": "Perhotelan",
+            "nis_nisn": "1234567890", "pkl_place": f"Hotel Training Bintang Lima Nomor {i}", "pkl_period": "1 Juli - 30 September 2026",
+            "mentor_teacher": "Bu Rina", "head_of_program": "Pak Andi", "principal": "Bu Sari",
+            "vice_principal_curriculum": "Pak Budi", "vice_principal_humas": "Bu Dewi", "hrd_name": "Pak Joko",
+            "training_activity": "Senin-Sabtu 07.00-15.00", "morning_shift_tasks": "Menyiapkan breakfast", "evening_shift_tasks": "Menyiapkan dinner",
             "received_at": "2026-12-19T01:00:00Z", "deadline": "2026-12-20T05:00:00Z", "estimated_completion": "2026-12-20T05:00:00Z",
-            "status": status, "priority": prio, "hold_reason": "Menunggu file" if status == "on_hold" else None, "held_at": None,
+            "status": status, "priority": prio, "hold_reason": "Menunggu revisi" if status == "on_hold" else None, "held_at": None,
             "started_at": None, "completed_at": None, "cancelled_at": None, "cancel_reason": None,
             "price": 1500000, "discount": 50000, "down_payment": 500000, "total": 1450000, "balance": 950000,
             "payment_status": "partial", "is_draft": False, "deleted_at": None, "created_at": "2026-12-19T01:00:00Z",
-            "updated_at": "2026-12-19T01:00:00Z", "category": {"name": "Banner/spanduk"}, "queue_position": pos}
+            "updated_at": "2026-12-19T01:00:00Z", "queue_position": pos}
 
 ORDERS = [order(1, "waiting", 1), order(2, "waiting", 2, "urgent"), order(3, "processing"), order(4, "on_hold"),
           order(5, "quality_check"), order(6, "ready")]
@@ -43,7 +46,7 @@ STATS = {"active": 6, "waiting": 2, "processing": 1, "on_hold": 1, "quality_chec
          "chart": [{"day": f"2026-12-{d:02d}", "incoming": d % 5, "completed": d % 4} for d in range(6, 20)]}
 SUMMARY = {"incoming": 12, "completed": 8, "cancelled": 1, "late": 2, "on_hold": 1, "avg_production_seconds": 90000,
            "total_transaction": 15000000, "total_paid": 9000000, "total_balance": 6000000}
-PUBLIC = {"found": True, "order": {"order_code": "KD-261219-001", "job_name": "Spanduk grand opening toko ukuran besar", "received_at": "2026-12-19T01:00:00Z",
+PUBLIC = {"found": True, "order": {"order_code": "KD-261219-001", "job_name": "Hotel Training Bintang Lima", "received_at": "2026-12-19T01:00:00Z",
           "status": "processing", "estimated_completion": "2026-12-20T05:00:00Z", "completed_at": None, "cancelled_at": None,
           "history": [{"status": "waiting", "at": "2026-12-19T01:00:00Z"}, {"status": "processing", "at": "2026-12-19T02:00:00Z"}],
           "shop": {"name": "KRISNA DIGITAL", "whatsapp": "6281234567890"}}}
@@ -70,17 +73,17 @@ def handler(route, request):
             oid = url.split("id=eq.")[1].split("&")[0]
             return ok([o for o in ORDERS if o["id"] == oid])
         return ok(ORDERS)
-    if path.endswith("/order_categories"): return ok([{"id": "c1", "name": "Banner/spanduk", "sort_order": 1, "is_active": True}])
+    if path.endswith("/order_categories"): return ok([])
     if path.endswith("/app_settings"): return ok([{"key": "business", "value": {"name": "KRISNA DIGITAL", "address": "Jl. Contoh No. 1", "whatsapp": "6281234567890", "logo_path": ""}}])
     if path.endswith("/tracking_tokens"): return ok([{"token": "AB12-CD34-EF56-0A1B"}])
     if path.endswith("/order_attachments") or path.endswith("_logs"): return ok([])
     return ok([])
 
 PAGES = [
-    ("track", "#/track?k=AB12-CD34-EF56-0A1B", "Progres pesanan"), ("login", "#/login", ""), ("dashboard", "#/", "Antrean berikutnya"),
+    ("form", "#/form", "Formulir Laporan PKL"), ("track", "#/track?k=AB12-CD34-EF56-0A1B", "Progres laporan"), ("login", "#/login", ""), ("dashboard", "#/", "Antrean berikutnya"),
     ("queue", "#/queue", "Antrean menunggu"), ("board", "#/board", "KD-261219-001"),
-    ("new", "#/orders/new", "Informasi pelanggan"), ("detail", "#/orders/00000000-0000-0000-0000-000000000001", "Riwayat status"),
-    ("history", "#/history", "Riwayat pesanan"), ("reports", "#/reports", "Total transaksi"), ("settings", "#/settings", "Identitas KRISNA DIGITAL"),
+    ("new", "#/orders/new", "Data Siswa"), ("detail", "#/orders/00000000-0000-0000-0000-000000000001", "Riwayat status"),
+    ("history", "#/history", "Riwayat"), ("reports", "#/reports", "Total transaksi"), ("settings", "#/settings", "Identitas KRISNA DIGITAL"),
     ("receipt", "#/orders/00000000-0000-0000-0000-000000000001/receipt?f=80mm", "Scan untuk lacak"),
 ]
 

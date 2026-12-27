@@ -1,7 +1,7 @@
 {
   "name": "krisna-order-flow",
   "version": "1.0.0",
-  "description": "KRISNA ORDER FLOW - FIFO order queue for KRISNA DIGITAL",
+  "description": "KRISNA ORDER FLOW - FIFO queue for Laporan PKL reports at KRISNA DIGITAL",
   "main": "index.js",
   "scripts": {
     "test": "vitest run",

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
-  Banknote, Copy, Download, ExternalLink, FileText, History, Pencil, Printer, QrCode as QrIcon, RefreshCw, Trash2, Upload,
+  Banknote, Building2, CalendarClock, ClipboardList, Copy, Download, ExternalLink, FileSignature, FileText, History,
+  Pencil, Printer, QrCode as QrIcon, RefreshCw, Trash2, Upload, UserRound,
 } from 'lucide-react'
-import { Button, ErrorState, InfoRow, Section, Skeleton, Textarea } from '../components/ui'
+import { Button, ErrorState, InfoRow, Section, Skeleton } from '../components/ui'
 import { LateBadge, PayBadge, PriorityBadge, StatusBadge } from '../components/badges'
 import { ConfirmDialog } from '../components/Modal'
 import { LogList } from '../components/Timeline'
@@ -18,11 +19,12 @@ import { copyText } from '../lib/clipboard'
 import { deadlineInfo, formatBytes, formatDateTime } from '../lib/format'
 import { formatRupiah } from '../lib/money'
 import { trackingUrl } from '../lib/qr'
+import { UPLOAD_RULES, prepareAndCheck } from '../lib/pkl'
 import { ACTION_LABEL, NEXT_STATUS, PRIORITY_META, STATUS_META, TRANSITIONS } from '../lib/status'
 import { errMsg } from '../lib/supabase'
 import { fetchDetail, getActiveToken, regenerateToken, softDelete, updateOrder } from '../services/orders'
 import { deleteAttachment, isImage, signedUrl, uploadAttachments } from '../services/files'
-import type { Attachment } from '../types/db'
+import type { Attachment, AttachmentKind } from '../types/db'
 
 function AttachmentItem({ a, onDelete }: { a: Attachment; onDelete: () => void }) {
   const [thumb, setThumb] = useState<string | null>(null)
@@ -32,7 +34,7 @@ function AttachmentItem({ a, onDelete }: { a: Attachment; onDelete: () => void }
     return () => { alive = false }
   }, [a])
   async function open(download: boolean) {
-    try { window.open(await signedUrl(a, 120, download), '_blank', 'noopener') } catch { /* toast di parent tidak perlu */ }
+    try { window.open(await signedUrl(a, 120, download), '_blank', 'noopener') } catch { /* gagal dibuka */ }
   }
   return (
     <li className="flex items-center gap-3 rounded-xl border border-line p-2">
@@ -46,6 +48,9 @@ function AttachmentItem({ a, onDelete }: { a: Attachment; onDelete: () => void }
   )
 }
 
+const Long = ({ value }: { value: string | null }) =>
+  value ? <span className="whitespace-pre-wrap">{value}</span> : <>{value}</>
+
 export default function OrderDetail() {
   const { id = '' } = useParams()
   const nav = useNavigate()
@@ -54,14 +59,13 @@ export default function OrderDetail() {
   const tokenQ = useAsync(() => getActiveToken(id), [id])
   const actions = useOrderActions(() => { void reload() })
   useOrdersRealtime(() => { void reload() })
-  const [notes, setNotes] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [delOpen, setDelOpen] = useState(false)
   const [regenOpen, setRegenOpen] = useState(false)
   const [delFile, setDelFile] = useState<Attachment | null>(null)
 
   if (loading) return <div className="space-y-4"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>
-  if (error || !data) return <ErrorState message={error ?? 'Pesanan tidak ditemukan'} onRetry={() => void reload()} />
+  if (error || !data) return <ErrorState message={error ?? 'Data tidak ditemukan'} onRetry={() => void reload()} />
 
   const { order: o, statusLogs, priorityLogs, attachments } = data
   const token = tokenQ.data
@@ -69,12 +73,53 @@ export default function OrderDetail() {
   const dl = deadlineInfo(o.deadline)
   const finished = o.status === 'completed' || o.status === 'cancelled'
   const next = NEXT_STATUS[o.status]
-  const noteValue = notes ?? o.admin_notes ?? ''
+  const foto = attachments.filter((a) => a.kind === 'foto_magang')
+  const struktur = attachments.filter((a) => a.kind === 'struktur_organisasi')
 
   async function guard(fn: () => Promise<void>, okMsg?: string) {
     setBusy(true)
     try { await fn(); if (okMsg) toast(okMsg); await reload() } catch (e) { toast(errMsg(e), 'error') } finally { setBusy(false) }
   }
+
+  async function uploadMany(kind: AttachmentKind, list: FileList | null) {
+    const files = Array.from(list ?? [])
+    if (!files.length) return
+    await guard(async () => {
+      const items: { file: File; kind: AttachmentKind }[] = []
+      for (const raw of files) {
+        const { file, error: err } = await prepareAndCheck(raw, kind)
+        if (err) { toast(err, 'error'); continue }
+        items.push({ file, kind })
+      }
+      if (!items.length) return
+      const r = await uploadAttachments(o.id, items)
+      if (r.failed.length) toast(`Sebagian gagal: ${r.failed.join('; ')}`, 'error')
+      else toast(`${r.ok} lampiran diunggah`)
+    })
+  }
+
+  function uploadButton(kind: AttachmentKind) {
+    const rule = UPLOAD_RULES[kind]
+    return (
+      <label className="btn-secondary btn-sm cursor-pointer">
+        <Upload className="h-4 w-4" />Tambah {kind === 'foto_magang' ? 'Foto' : 'Struktur'}
+        <input type="file" accept={rule.accept} multiple className="sr-only" disabled={busy}
+          onChange={(e) => { const f = e.target.files; e.target.value = ''; void uploadMany(kind, f) }} />
+      </label>
+    )
+  }
+
+  const attachmentsBlock = (kind: AttachmentKind, list: Attachment[], label: string) => (
+    <div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{label} ({list.length})</h3>
+        {uploadButton(kind)}
+      </div>
+      {list.length === 0
+        ? <p className="rounded-xl border border-dashed border-line p-3 text-xs text-muted">Belum ada berkas.</p>
+        : <ul className="grid gap-2 sm:grid-cols-2">{list.map((a) => <AttachmentItem key={a.id} a={a} onDelete={() => setDelFile(a)} />)}</ul>}
+    </div>
+  )
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -84,12 +129,12 @@ export default function OrderDetail() {
       <div className="card p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <button onClick={async () => toast((await copyText(o.order_code)) ? 'Nomor pesanan disalin' : 'Gagal menyalin', 'info')}
-              className="flex min-h-[44px] items-center gap-2 font-mono text-xl font-bold text-brand" aria-label="Salin nomor pesanan">
+            <button onClick={async () => toast((await copyText(o.order_code)) ? 'Nomor antrean disalin' : 'Gagal menyalin', 'info')}
+              className="flex min-h-[44px] items-center gap-2 font-mono text-xl font-bold text-brand" aria-label="Salin nomor antrean">
               {o.order_code}<Copy className="h-4 w-4" />
             </button>
-            <p className="break-words font-semibold">{o.customer_name}</p>
-            <p className="break-words text-sm text-muted">{o.job_name}{o.category?.name ? ` · ${o.category.name}` : ''}</p>
+            <p className="break-words font-semibold">{o.customer_name || 'Tanpa nama'}</p>
+            <p className="break-words text-sm text-muted">{o.job_name || o.pkl_place || 'Tanpa nama pesanan'}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <StatusBadge status={o.status} /><PriorityBadge priority={o.priority} /><PayBadge status={o.payment_status} />
               {dl?.late && !finished && <LateBadge />}
@@ -99,7 +144,7 @@ export default function OrderDetail() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Link to={`/orders/${o.id}/edit`} className="btn-secondary btn-sm"><Pencil className="h-4 w-4" />Ubah</Link>
-            <Link to={`/orders/${o.id}/receipt`} className="btn-secondary btn-sm"><Printer className="h-4 w-4" />Cetak nota</Link>
+            <Link to={`/orders/${o.id}/receipt`} className="btn-secondary btn-sm"><Printer className="h-4 w-4" />Cetak tanda terima</Link>
           </div>
         </div>
 
@@ -116,68 +161,74 @@ export default function OrderDetail() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Pelanggan & pekerjaan" icon={FileText}>
+        <Section title="Data Siswa" icon={UserRound}>
           <dl className="divide-y divide-line">
-            <InfoRow label="Pelanggan">{o.customer_name}</InfoRow>
-            <InfoRow label="WhatsApp">{o.customer_phone}</InfoRow>
-            <InfoRow label="Pekerjaan">{o.job_name}</InfoRow>
-            <InfoRow label="Spesifikasi">{o.specification}</InfoRow>
-            <InfoRow label="Ukuran">{o.size}</InfoRow>
-            <InfoRow label="Bahan">{o.material}</InfoRow>
-            <InfoRow label="Jumlah">{o.quantity}</InfoRow>
-            <InfoRow label="Warna">{o.color}</InfoRow>
-            <InfoRow label="Catatan pekerjaan">{o.notes}</InfoRow>
+            <InfoRow label="Nama">{o.customer_name}</InfoRow>
+            <InfoRow label="Kelas / No. Absen">{o.class_no}</InfoRow>
+            <InfoRow label="Kompetensi Keahlian">{o.competency}</InfoRow>
+            <InfoRow label="NIS / NISN">{o.nis_nisn}</InfoRow>
           </dl>
         </Section>
 
-        <div className="space-y-4">
-          <Section title="Waktu" icon={History}>
-            <dl className="divide-y divide-line">
-              <InfoRow label="Waktu masuk">{formatDateTime(o.received_at)}</InfoRow>
-              <InfoRow label="Deadline">{formatDateTime(o.deadline)}{dl && <span className={dl.late ? ' text-danger' : ' text-muted'}> ({dl.text})</span>}</InfoRow>
-              <InfoRow label="Estimasi (publik)">{formatDateTime(o.estimated_completion)}</InfoRow>
-              <InfoRow label="Mulai dikerjakan">{formatDateTime(o.started_at)}</InfoRow>
-              <InfoRow label="Selesai">{formatDateTime(o.completed_at)}</InfoRow>
-              {o.status === 'on_hold' && <InfoRow label="Alasan tunda">{o.hold_reason}</InfoRow>}
-              {o.status === 'cancelled' && <InfoRow label="Alasan batal">{o.cancel_reason}</InfoRow>}
-            </dl>
-          </Section>
-
-          <Section title="Pembayaran" icon={Banknote} action={o.balance > 0 && !finished ? (
-            <Button size="sm" variant="secondary" loading={busy} onClick={() => void guard(() => updateOrder(o.id, { down_payment: Number(o.total) }), 'Ditandai lunas')}>Lunasi</Button>
-          ) : undefined}>
-            <dl className="divide-y divide-line">
-              <InfoRow label="Harga">{formatRupiah(o.price)}</InfoRow>
-              <InfoRow label="Diskon">{formatRupiah(o.discount)}</InfoRow>
-              <InfoRow label="Total">{formatRupiah(o.total)}</InfoRow>
-              <InfoRow label="DP">{formatRupiah(o.down_payment)}</InfoRow>
-              <InfoRow label="Sisa">{formatRupiah(o.balance)}</InfoRow>
-            </dl>
-          </Section>
-        </div>
+        <Section title="Data PKL" icon={Building2}>
+          <dl className="divide-y divide-line">
+            <InfoRow label="Nama Pesanan">{o.job_name}</InfoRow>
+            <InfoRow label="Tempat PKL">{o.pkl_place}</InfoRow>
+            <InfoRow label="Tanggal PKL">{o.pkl_period}</InfoRow>
+            <InfoRow label="Guru Pembimbing">{o.mentor_teacher}</InfoRow>
+            <InfoRow label="Nama HRD Tempat PKL">{o.hrd_name}</InfoRow>
+          </dl>
+        </Section>
       </div>
 
-      <Section title="Catatan admin (internal)" icon={FileText}
-        action={notes !== null && notes !== (o.admin_notes ?? '') ? <Button size="sm" loading={busy} onClick={() => void guard(async () => { await updateOrder(o.id, { admin_notes: notes }); setNotes(null) }, 'Catatan disimpan')}>Simpan</Button> : undefined}>
-        <Textarea value={noteValue} onChange={(e) => setNotes(e.target.value)} placeholder="Catatan internal, tidak tampil ke pelanggan" />
+      <Section title="Penandatangan Laporan" icon={FileSignature}>
+        <dl className="grid gap-x-6 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
+          <InfoRow label="Kepala Program Keahlian Perhotelan/Kuliner">{o.head_of_program}</InfoRow>
+          <InfoRow label="Kepala Sekolah">{o.principal}</InfoRow>
+          <InfoRow label="Waka Kurikulum">{o.vice_principal_curriculum}</InfoRow>
+          <InfoRow label="Waka Humas">{o.vice_principal_humas}</InfoRow>
+        </dl>
       </Section>
 
-      <Section title={`Lampiran (${attachments.length})`} icon={Upload}
-        action={<label className="btn-secondary btn-sm cursor-pointer"><Upload className="h-4 w-4" />Unggah
-          <input type="file" multiple className="sr-only" onChange={(e) => {
-            const f = Array.from(e.target.files ?? []); e.target.value = ''
-            if (!f.length) return
-            void guard(async () => {
-              const r = await uploadAttachments(o.id, f)
-              if (r.failed.length) toast(`Gagal: ${r.failed.join('; ')}`, 'error')
-              else toast(`${r.ok} berkas diunggah`)
-            })
-          }} /></label>}>
-        {attachments.length === 0 ? <p className="text-sm text-muted">Belum ada berkas.</p> : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {attachments.map((a) => <AttachmentItem key={a.id} a={a} onDelete={() => setDelFile(a)} />)}
-          </ul>
-        )}
+      <Section title="Jam & Kegiatan Selama Training" icon={CalendarClock}>
+        <dl className="divide-y divide-line">
+          <InfoRow label="Jam dan Kegiatan">{<Long value={o.training_activity} />}</InfoRow>
+          <InfoRow label="Tugas Shift Pagi">{<Long value={o.morning_shift_tasks} />}</InfoRow>
+          <InfoRow label="Tugas Shift Sore">{<Long value={o.evening_shift_tasks} />}</InfoRow>
+        </dl>
+      </Section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Waktu" icon={History}>
+          <dl className="divide-y divide-line">
+            <InfoRow label="Waktu masuk">{formatDateTime(o.received_at)}</InfoRow>
+            <InfoRow label="Deadline">{formatDateTime(o.deadline)}{dl && <span className={dl.late ? ' text-danger' : ' text-muted'}> ({dl.text})</span>}</InfoRow>
+            <InfoRow label="Estimasi (publik)">{formatDateTime(o.estimated_completion)}</InfoRow>
+            <InfoRow label="Mulai dikerjakan">{formatDateTime(o.started_at)}</InfoRow>
+            <InfoRow label="Selesai">{formatDateTime(o.completed_at)}</InfoRow>
+            {o.status === 'on_hold' && <InfoRow label="Alasan tunda">{o.hold_reason}</InfoRow>}
+            {o.status === 'cancelled' && <InfoRow label="Alasan batal">{o.cancel_reason}</InfoRow>}
+          </dl>
+        </Section>
+
+        <Section title="Pembayaran (diatur admin)" icon={Banknote} action={o.balance > 0 && !finished ? (
+          <Button size="sm" variant="secondary" loading={busy} onClick={() => void guard(() => updateOrder(o.id, { down_payment: Number(o.total) }), 'Ditandai lunas')}>Lunasi</Button>
+        ) : undefined}>
+          <dl className="divide-y divide-line">
+            <InfoRow label="Harga">{formatRupiah(o.price)}</InfoRow>
+            <InfoRow label="Diskon">{formatRupiah(o.discount)}</InfoRow>
+            <InfoRow label="Total">{formatRupiah(o.total)}</InfoRow>
+            <InfoRow label="DP">{formatRupiah(o.down_payment)}</InfoRow>
+            <InfoRow label="Sisa">{formatRupiah(o.balance)}</InfoRow>
+          </dl>
+        </Section>
+      </div>
+
+      <Section title={`Lampiran (${attachments.length})`} icon={ClipboardList}>
+        <div className="grid gap-5">
+          {attachmentsBlock('foto_magang', foto, 'Foto Magang')}
+          {attachmentsBlock('struktur_organisasi', struktur, 'Struktur Organisasi Hotel')}
+        </div>
       </Section>
 
       <Section title="Tracking pelanggan" icon={QrIcon}>
@@ -224,11 +275,11 @@ export default function OrderDetail() {
         <div className="flex justify-end"><Button variant="danger" icon={Trash2} onClick={() => setDelOpen(true)}>Hapus (arsipkan)</Button></div>
       )}
 
-      <ConfirmDialog open={delOpen} danger title="Hapus pesanan ini?" confirmLabel="Ya, hapus"
-        message="Pesanan disembunyikan dari semua daftar (soft delete) dan tercatat di audit log. Data tidak dihapus permanen."
-        onConfirm={async () => { await softDelete(o.id); toast('Pesanan dihapus'); nav('/history') }} onClose={() => setDelOpen(false)} />
+      <ConfirmDialog open={delOpen} danger title="Hapus data ini?" confirmLabel="Ya, hapus"
+        message="Data disembunyikan dari semua daftar (soft delete) dan tercatat di audit log. Data tidak dihapus permanen."
+        onConfirm={async () => { await softDelete(o.id); toast('Data dihapus'); nav('/history') }} onClose={() => setDelOpen(false)} />
       <ConfirmDialog open={regenOpen} title="Buat kode lacak baru?" confirmLabel="Ya, buat baru"
-        message="Kode lama (dan QR pada nota yang sudah tercetak) tidak berlaku lagi."
+        message="Kode lama (dan QR pada tanda terima yang sudah tercetak) tidak berlaku lagi."
         onConfirm={async () => { await regenerateToken(o.id); setRegenOpen(false); await tokenQ.reload(); toast('Kode lacak baru dibuat') }} onClose={() => setRegenOpen(false)} />
       <ConfirmDialog open={Boolean(delFile)} danger title="Hapus lampiran?" confirmLabel="Ya, hapus"
         message={delFile?.file_name}

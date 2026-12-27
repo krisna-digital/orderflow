@@ -15,7 +15,7 @@ import { fetchDashboard } from '../services/reports'
 import type { DashboardStats } from '../types/db'
 
 const CARDS: { key: keyof DashboardStats; label: string; tone: string; to: string }[] = [
-  { key: 'active', label: 'Pesanan aktif', tone: 'text-brand', to: '/board' },
+  { key: 'active', label: 'Antrean aktif', tone: 'text-brand', to: '/board' },
   { key: 'waiting', label: 'Menunggu antrean', tone: 'text-st-waiting', to: '/queue' },
   { key: 'processing', label: 'Sedang dikerjakan', tone: 'text-st-processing', to: '/board' },
   { key: 'on_hold', label: 'Tertunda', tone: 'text-st-hold', to: '/board' },
@@ -58,9 +58,9 @@ export default function Dashboard() {
   return (
     <div>
       <SmoothScroll />
-      <PageHeader title="Dashboard" subtitle="Ringkasan operasional langsung dari database."
+      <PageHeader title="Dashboard" subtitle="Ringkasan antrean pembuatan laporan PKL langsung dari database."
         actions={<>
-          <Link to="/orders/new" className="btn-primary btn-lg"><PlusCircle className="h-4 w-4" />Tambah pesanan</Link>
+          <Link to="/orders/new" className="btn-primary btn-lg"><PlusCircle className="h-4 w-4" />Tambah data</Link>
           <Link to="/queue" className="btn-secondary btn-lg"><ListOrdered className="h-4 w-4" />Antrean FIFO</Link>
         </>} />
 
@@ -85,8 +85,8 @@ export default function Dashboard() {
                 {data.next_queue.map((q) => (
                   <li key={q.id}><Link to={`/orders/${q.id}`} className="flex min-h-[56px] items-center gap-3 py-2">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-sm font-bold text-white">{q.position}</span>
-                    <div className="min-w-0 flex-1"><p className="truncate font-semibold">{q.customer_name}</p>
-                      <p className="truncate text-xs text-muted"><span className="font-mono">{q.order_code}</span> · {q.job_name}</p></div>
+                    <div className="min-w-0 flex-1"><p className="truncate font-semibold">{q.customer_name || 'Tanpa nama'}</p>
+                      <p className="truncate text-xs text-muted"><span className="font-mono">{q.order_code}</span> · {q.job_name || 'Tanpa nama pesanan'}</p></div>
                     <PriorityBadge priority={q.priority} />
                   </Link></li>
                 ))}
@@ -101,8 +101,8 @@ export default function Dashboard() {
                   const info = deadlineInfo(d.deadline)
                   return (
                     <li key={d.id}><Link to={`/orders/${d.id}`} className="flex min-h-[56px] items-center gap-3 py-2">
-                      <div className="min-w-0 flex-1"><p className="truncate font-semibold">{d.customer_name}</p>
-                        <p className="truncate text-xs text-muted"><span className="font-mono">{d.order_code}</span> · {d.job_name}</p></div>
+                      <div className="min-w-0 flex-1"><p className="truncate font-semibold">{d.customer_name || 'Tanpa nama'}</p>
+                        <p className="truncate text-xs text-muted"><span className="font-mono">{d.order_code}</span> · {d.job_name || 'Tanpa nama pesanan'}</p></div>
                       <div className="shrink-0 text-right"><p className={cn('text-xs font-semibold', info?.late ? 'text-danger' : 'text-st-hold')}>{info?.text}</p>
                         <StatusBadge status={d.status} short className="mt-1" /></div>
                     </Link></li>
@@ -112,7 +112,7 @@ export default function Dashboard() {
             )}
           </Section>
 
-          <Section title="Pesanan masuk & selesai (14 hari)" icon={BarChart3}>
+          <Section title="Pendaftaran masuk & selesai (14 hari)" icon={BarChart3}>
             <InOutChart data={data.chart} />
           </Section>
 
@@ -121,7 +121,7 @@ export default function Dashboard() {
               <ul className="divide-y divide-line">
                 {data.recent_activity.map((a, i) => (
                   <li key={`${a.order_id}-${i}`}><Link to={`/orders/${a.order_id}`} className="block py-2.5">
-                    <p className="text-sm"><span className="font-mono font-semibold text-brand">{a.order_code}</span> · {a.customer_name}</p>
+                    <p className="text-sm"><span className="font-mono font-semibold text-brand">{a.order_code}</span> · {a.customer_name || 'Tanpa nama'}</p>
                     <p className="text-xs text-muted">{a.from_status ? `${STATUS_META[a.from_status].short} → ` : ''}{STATUS_META[a.to_status].label} · {formatDateTime(a.at)}</p>
                   </Link></li>
                 ))}

@@ -63,7 +63,7 @@ export const PRIORITY_META: Record<Priority, { label: string; rank: number }> = 
 
 /** Timeline publik */
 export const PUBLIC_STEPS = [
-  { key: 'received', label: 'Pesanan diterima' },
+  { key: 'received', label: 'Laporan diterima' },
   { key: 'waiting', label: 'Menunggu antrean' },
   { key: 'processing', label: 'Sedang dikerjakan' },
   { key: 'quality_check', label: 'Pemeriksaan hasil' },

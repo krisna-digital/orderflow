@@ -11,7 +11,7 @@ import { cn } from '../lib/cn'
 
 const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/orders/new', label: 'Pesanan Baru', icon: PlusCircle },
+  { to: '/orders/new', label: 'Tambah Data PKL', icon: PlusCircle },
   { to: '/queue', label: 'Antrean FIFO', icon: ListOrdered },
   { to: '/board', label: 'Production Board', icon: KanbanSquare },
   { to: '/history', label: 'Riwayat', icon: History },

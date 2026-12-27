@@ -70,10 +70,17 @@ export default function Receipt() {
         <div className={row}><span>Pelanggan</span><span className="text-right">{o.customer_name}</span></div>
         {o.deadline && <div className={row}><span>Deadline</span><span className="text-right">{formatDateTime(o.deadline)}</span></div>}
         <hr className="my-2 border-dashed border-black" />
-        <p className="font-bold">{o.job_name}</p>
-        {o.category?.name && <p>Kategori: {o.category.name}</p>}
-        {[o.size && `Ukuran: ${o.size}`, o.material && `Bahan: ${o.material}`, o.color && `Warna: ${o.color}`, `Jumlah: ${o.quantity}`].filter(Boolean).map((t) => <p key={String(t)}>{t}</p>)}
-        {o.specification && <p className="whitespace-pre-wrap">{o.specification}</p>}
+        <p className="font-bold">{o.job_name || o.pkl_place || 'Laporan PKL'}</p>
+        {[
+          o.customer_name && `Nama: ${o.customer_name}`,
+          o.class_no && `Kelas / No. Absen: ${o.class_no}`,
+          o.competency && `Kompetensi Keahlian: ${o.competency}`,
+          o.nis_nisn && `NIS / NISN: ${o.nis_nisn}`,
+          o.pkl_place && o.pkl_place !== o.job_name && `Tempat PKL: ${o.pkl_place}`,
+          o.pkl_period && `Tanggal PKL: ${o.pkl_period}`,
+          o.mentor_teacher && `Guru Pembimbing: ${o.mentor_teacher}`,
+          o.hrd_name && `Nama HRD Tempat PKL: ${o.hrd_name}`,
+        ].filter(Boolean).map((t) => <p key={String(t)} className="whitespace-pre-wrap">{t}</p>)}
         <hr className="my-2 border-dashed border-black" />
         <div className={row}><span>Harga</span><span>{formatRupiah(o.price)}</span></div>
         {o.discount > 0 && <div className={row}><span>Diskon</span><span>-{formatRupiah(o.discount)}</span></div>}

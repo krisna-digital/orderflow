@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate, Link } from 'react-router-dom'
-import { Eye, EyeOff, LogIn, Search } from 'lucide-react'
+import { Eye, EyeOff, FilePlus2, LogIn, Search } from 'lucide-react'
 import { Button, Field, Input } from '../components/ui'
 import { BrandMark } from '../components/Brand'
 import { useAuth } from '../hooks/useAuth'
@@ -56,7 +56,10 @@ export default function Login() {
           {error && <p className="err" role="alert">{error}</p>}
           <Button type="submit" size="lg" block loading={busy} icon={LogIn} disabled={!email || !password}>Masuk</Button>
         </form>
-        <Link to="/track" className="btn-ghost mt-4 w-full"><Search className="h-4 w-4" />Lacak pesanan sebagai pelanggan</Link>
+        <div className="mt-4 grid gap-2">
+          <Link to="/form" className="btn-secondary w-full"><FilePlus2 className="h-4 w-4" />Isi formulir Laporan PKL</Link>
+          <Link to="/track" className="btn-ghost w-full"><Search className="h-4 w-4" />Lacak pesanan sebagai pelanggan</Link>
+        </div>
       </div>
     </div>
   )

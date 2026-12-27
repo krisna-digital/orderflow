@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { normalizeToken, pickPublic, corsHeaders, rateKey, clientIp } from '../supabase/functions/_shared/token'
+import {
+  UPLOAD_RULES, checkUpload, cleanSubmission, filledCount, sniffFileKind, sniffMatchesKind,
+} from '../supabase/functions/_shared/submission'
 
 describe('track-order: validasi token server-side', () => {
   it('menormalkan huruf kecil, spasi, dan tanpa tanda hubung', () => {
@@ -47,5 +50,121 @@ describe('track-order: utilitas', () => {
     expect(c['Access-Control-Allow-Origin']).toBe('https://krisna.github.io')
     expect(corsHeaders('https://krisna.github.io', 'https://krisna.github.io')['Access-Control-Allow-Origin']).toBe('https://krisna.github.io')
     expect(corsHeaders('https://x.com', '*')['Access-Control-Allow-Origin']).toBe('*')
+  })
+})
+
+const asciiBytes = (s: string) => new TextEncoder().encode(s)
+const concat = (...parts: (Uint8Array | number[])[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let off = 0
+  for (const p of parts) { out.set(p, off); off += p.length }
+  return out
+}
+
+describe('submit-order: validasi lampiran (gambar/PDF, video ditolak)', () => {
+  it('menerima semua format gambar yang diumumkan untuk foto magang', () => {
+    const cases = [
+      ['foto.jpg', 'image/jpeg'], ['foto.jpeg', 'image/jpeg'], ['foto.png', 'image/png'],
+      ['foto.webp', 'image/webp'], ['foto.gif', 'image/gif'], ['foto.bmp', 'image/bmp'],
+      ['foto.heic', 'image/heic'], ['foto.heif', 'image/heif'], ['foto.avif', 'image/avif'],
+      ['FOTO.JPG', ''], // MIME kosong dari sebagian browser tetap lolos berdasarkan ekstensi
+    ] as const
+    for (const [name, mime] of cases) expect(checkUpload(name, mime, 1024, 'foto_magang')).toBeNull()
+  })
+
+  it('foto magang menolak PDF; struktur organisasi menerima gambar atau PDF', () => {
+    expect(checkUpload('dok.pdf', 'application/pdf', 1024, 'foto_magang')).toMatch(/gambar/i)
+    expect(checkUpload('dok.pdf', 'application/pdf', 1024, 'struktur_organisasi')).toBeNull()
+    expect(checkUpload('foto.png', 'image/png', 1024, 'struktur_organisasi')).toBeNull()
+  })
+
+  it('menolak video lewat MIME maupun ekstensi (termasuk yang menyamar sebagai gambar)', () => {
+    for (const [name, mime] of [
+      ['klip.mp4', 'video/mp4'], ['klip.mov', 'video/quicktime'], ['klip.webm', 'video/webm'],
+      ['klip.jpg', 'video/mp4'], ['klip.mp4', 'image/jpeg'], ['klip.mkv', 'application/octet-stream'],
+      ['klip.jpg', 'video/quicktime'],
+    ] as const) {
+      expect(checkUpload(name, mime, 1024, 'foto_magang')).toMatch(/Video tidak diizinkan/)
+      expect(checkUpload(name, mime, 1024, 'struktur_organisasi')).toMatch(/Video tidak diizinkan/)
+    }
+  })
+
+  it('menolak ukuran berlebih, berkas kosong, tanpa ekstensi, dan format tak didukung', () => {
+    const max = UPLOAD_RULES.foto_magang.maxBytes
+    expect(checkUpload('besar.jpg', 'image/jpeg', max + 1, 'foto_magang')).toMatch(/melebihi batas/)
+    expect(checkUpload('kosong.jpg', 'image/jpeg', 0, 'foto_magang')).toMatch(/kosong/)
+    expect(checkUpload('tanpaext', 'image/jpeg', 10, 'foto_magang')).toMatch(/tidak valid/)
+    expect(checkUpload('dokumen.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 10, 'struktur_organisasi')).toMatch(/gambar atau PDF/)
+    expect(checkUpload('aneh.jpg', 'application/x-msdownload', 10, 'foto_magang')).toMatch(/tidak didukung/)
+  })
+})
+
+describe('submit-order: deteksi isi berkas (magic bytes)', () => {
+  const head = (s: string) => asciiBytes(s)
+  it('mengenali tanda tangan gambar dan PDF umum', () => {
+    expect(sniffFileKind(concat([0xff, 0xd8, 0xff, 0xe0], [0, 0]))).toBe('jpeg')
+    expect(sniffFileKind(concat([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a], [0, 0]))).toBe('png')
+    expect(sniffFileKind(head('GIF89a1234'))).toBe('gif')
+    expect(sniffFileKind(head('RIFF\x00\x00\x00\x00WEBP'))).toBe('webp')
+    expect(sniffFileKind(head('BM123456'))).toBe('bmp')
+    expect(sniffFileKind(head('%PDF-1.7'))).toBe('pdf')
+    expect(sniffFileKind(concat([0, 0, 0, 0x18], head('ftypheic')))).toBe('heic')
+    expect(sniffFileKind(concat([0, 0, 0, 0x1c], head('ftypavif')))).toBe('avif')
+  })
+
+  it('tidak menganggap video MP4/MOV sebagai gambar', () => {
+    expect(sniffFileKind(concat([0, 0, 0, 0x18], head('ftypisom')))).toBeNull()
+    expect(sniffFileKind(concat([0, 0, 0, 0x14], head('ftypqt  ')))).toBeNull()
+    expect(sniffFileKind(head('bukan berkas gambar'))).toBeNull()
+    expect(sniffFileKind(new Uint8Array())).toBeNull()
+  })
+
+  it('PDF hanya cocok untuk struktur organisasi, gambar cocok untuk keduanya', () => {
+    expect(sniffMatchesKind('struktur_organisasi', 'pdf')).toBe(true)
+    expect(sniffMatchesKind('foto_magang', 'pdf')).toBe(false)
+    expect(sniffMatchesKind('foto_magang', 'jpeg')).toBe(true)
+    expect(sniffMatchesKind('struktur_organisasi', 'png')).toBe(true)
+    expect(sniffMatchesKind('foto_magang', null)).toBe(false)
+    expect(sniffMatchesKind('struktur_organisasi', null)).toBe(false)
+  })
+})
+
+describe('submit-order: payload teks formulir PKL (semua opsional)', () => {
+  it('mengosongkan field kosong menjadi null, memangkas spasi, dan mengabaikan field asing', () => {
+    const r = cleanSubmission({
+      customer_name: '  Siti  ', class_no: '', pkl_place: '   ', training_activity: 'Shift pagi\nShift sore',
+      nis_nisn: 12345, job_name: 'Diabaikan', price: 999, __proto__: 'x',
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.data.customer_name).toBe('Siti')
+    expect(r.data.class_no).toBeNull()
+    expect(r.data.pkl_place).toBeNull()
+    expect(r.data.training_activity).toBe('Shift pagi\nShift sore')
+    expect(r.data.nis_nisn).toBe('12345')
+    expect(Object.keys(r.data)).toHaveLength(15)
+    expect('job_name' in r.data).toBe(false)
+    expect('price' in r.data).toBe(false)
+  })
+
+  it('menerima objek kosong tanpa isian dan menolak null/array/primitif', () => {
+    const a = cleanSubmission({})
+    expect(a.ok).toBe(true)
+    if (a.ok) expect(filledCount(a.data)).toBe(0)
+    expect(cleanSubmission(null).ok).toBe(false)
+    expect(cleanSubmission([]).ok).toBe(false)
+    expect(cleanSubmission('x').ok).toBe(false)
+    expect(cleanSubmission(12).ok).toBe(false)
+  })
+
+  it('menolak tipe salah, nilai terlalu panjang, array, dan input non-objek', () => {
+    expect(cleanSubmission([]).ok).toBe(false)
+    expect(cleanSubmission('x').ok).toBe(false)
+    expect(cleanSubmission(12).ok).toBe(false)
+    expect(cleanSubmission({ customer_name: { a: 1 } }).ok).toBe(false)
+    expect(cleanSubmission({ customer_name: ['Siti'] }).ok).toBe(false)
+    const tooLong = cleanSubmission({ customer_name: 'a'.repeat(121) })
+    expect(tooLong.ok).toBe(false)
+    if (!tooLong.ok) expect(tooLong.error).toMatch(/Nama maksimal 120/)
   })
 })

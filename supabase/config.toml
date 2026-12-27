@@ -13,3 +13,7 @@ minimum_password_length = 10
 # Tracking publik: tanpa JWT, dilindungi validasi token + rate limit di dalam fungsi
 [functions.track-order]
 verify_jwt = false
+
+# Pengiriman formulir PKL publik: tanpa JWT, dilindungi validasi + rate limit + service role di server
+[functions.submit-order]
+verify_jwt = false

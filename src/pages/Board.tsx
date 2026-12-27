@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Inbox, Search } from 'lucide-react'
-import { EmptyState, ErrorState, Input, PageHeader, Select, Skeleton, Tabs } from '../components/ui'
+import { EmptyState, ErrorState, Input, PageHeader, Skeleton, Tabs } from '../components/ui'
 import { OrderCard, QuickView, useOrderActions } from '../components/OrderActions'
 import { useToast } from '../components/Toast'
 import { useAsync } from '../hooks/useAsync'
 import { useOrdersRealtime } from '../hooks/useRealtime'
-import { useAppData } from '../hooks/useAppData'
 import { compareFifo } from '../lib/queue'
 import { BOARD_COLUMNS, STATUS_META, canTransition } from '../lib/status'
 import { cn } from '../lib/cn'
@@ -18,12 +17,10 @@ const COL_TONE: Record<OrderStatus, string> = {
 }
 
 export default function Board() {
-  const { categories } = useAppData()
   const { toast } = useToast()
   const { data, loading, error, reload } = useAsync(fetchBoard, [])
   const actions = useOrderActions(() => { void reload() })
   useOrdersRealtime(() => { void reload() })
-  const [cat, setCat] = useState('')
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<OrderStatus>('waiting')
   const [quick, setQuick] = useState<OrderRow | null>(null)
@@ -33,8 +30,11 @@ export default function Board() {
   const cols = useMemo(() => {
     const term = q.trim().toLowerCase()
     const rows = (data ?? []).filter((r) =>
-      (!cat || r.category_id === cat) &&
-      (!term || r.order_code.toLowerCase().includes(term) || r.customer_name.toLowerCase().includes(term)))
+      !term ||
+      r.order_code.toLowerCase().includes(term) ||
+      (r.customer_name ?? '').toLowerCase().includes(term) ||
+      (r.job_name ?? '').toLowerCase().includes(term) ||
+      (r.pkl_place ?? '').toLowerCase().includes(term))
     const by: Record<string, OrderRow[]> = {}
     for (const s of BOARD_COLUMNS) {
       by[s] = rows.filter((r) => r.status === s).sort(s === 'waiting'
@@ -42,7 +42,7 @@ export default function Board() {
         : compareFifo)
     }
     return by
-  }, [data, cat, q])
+  }, [data, q])
 
   function drop(target: OrderStatus) {
     const o = drag
@@ -66,16 +66,12 @@ export default function Board() {
   return (
     <div>
       {actions.dialogs}
-      <PageHeader title="Production Board" subtitle="Pindahkan kartu antar kolom (desktop) atau gunakan tombol aksi cepat." />
-      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_14rem]">
+      <PageHeader title="Papan Status" subtitle="Pindahkan kartu antar kolom (desktop) atau gunakan tombol aksi cepat." />
+      <div className="mb-4 max-w-md">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <Input className="pl-9" type="search" placeholder="Cari nomor order / pelanggan" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
+          <Input className="pl-9" type="search" placeholder="Cari nomor antrean / nama / hotel" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari" />
         </div>
-        <Select value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter kategori">
-          <option value="">Semua kategori</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </Select>
       </div>
 
       {error && <ErrorState message={error} onRetry={() => void reload()} />}

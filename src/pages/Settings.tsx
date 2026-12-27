@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Database, Hash, Image as ImageIcon, KeyRound, Palette, Plus, Printer, Store, Tags, Trash2 } from 'lucide-react'
+import { Copy, Database, Hash, Image as ImageIcon, KeyRound, Link2, Palette, Printer, Store } from 'lucide-react'
 import { Button, Field, Input, PageHeader, Section, Select, Textarea } from '../components/ui'
-import { ConfirmDialog } from '../components/Modal'
 import { SmoothScroll } from '../components/SmoothScroll'
 import { useToast } from '../components/Toast'
 import { useAppData } from '../hooks/useAppData'
 import { useTheme } from '../hooks/useTheme'
 import { errMsg, supabase } from '../lib/supabase'
+import { copyText } from '../lib/clipboard'
+import { publicFormUrl } from '../lib/pkl'
 import { exportJson } from '../services/reports'
-import {
-  addCategory, deleteCategory, exportBackup, logoUrl, saveSetting, updateCategory, uploadLogo,
-} from '../services/settings'
-import type { AppSettingsMap, Category } from '../types/db'
+import { exportBackup, logoUrl, saveSetting, uploadLogo } from '../services/settings'
+import type { AppSettingsMap } from '../types/db'
 
 export default function Settings() {
-  const { settings, categories, refresh } = useAppData()
+  const { settings, refresh } = useAppData()
   const { toast } = useToast()
   const { theme, setTheme } = useTheme()
   const [biz, setBiz] = useState(settings.business)
@@ -22,9 +21,8 @@ export default function Settings() {
   const [num, setNum] = useState(settings.order_number)
   const [rec, setRec] = useState(settings.receipt)
   const [busy, setBusy] = useState<string | null>(null)
-  const [newCat, setNewCat] = useState('')
-  const [delCat, setDelCat] = useState<Category | null>(null)
   const [pw, setPw] = useState({ a: '', b: '' })
+  const formLink = publicFormUrl()
 
   useEffect(() => { setBiz(settings.business); setGen(settings.general); setNum(settings.order_number); setRec(settings.receipt) }, [settings])
 
@@ -64,22 +62,12 @@ export default function Settings() {
         <Button className="mt-4" loading={busy === 'business'} onClick={() => void save('business', biz, 'Identitas disimpan')}>Simpan identitas</Button>
       </Section>
 
-      <Section title="Kategori pesanan" icon={Tags}>
-        <ul className="divide-y divide-line">
-          {categories.map((c) => (
-            <li key={c.id} className="flex items-center gap-2 py-2">
-              <Input defaultValue={c.name} aria-label={`Nama kategori ${c.name}`} className="min-w-0 flex-1"
-                onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== c.name) void run('cat', async () => { await updateCategory(c.id, { name: v }); await refresh() }, 'Kategori diubah') }} />
-              <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-[rgb(var(--c-brand))]" checked={c.is_active}
-                onChange={(e) => void run('cat', async () => { await updateCategory(c.id, { is_active: e.target.checked }); await refresh() }, 'Kategori diperbarui')} />Aktif</label>
-              <button onClick={() => setDelCat(c)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-danger hover:bg-danger/10" aria-label={`Hapus ${c.name}`}><Trash2 className="h-5 w-5" /></button>
-            </li>
-          ))}
-        </ul>
-        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = newCat.trim(); if (v) void run('cat', async () => { await addCategory(v, (categories.at(-1)?.sort_order ?? 0) + 1); setNewCat(''); await refresh() }, 'Kategori ditambahkan') }}>
-          <Input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Kategori baru" maxLength={60} aria-label="Kategori baru" />
-          <Button type="submit" icon={Plus} loading={busy === 'cat'}>Tambah</Button>
-        </form>
+      <Section title="Link form customer" icon={Link2}>
+        <p className="mb-3 text-sm text-muted">Bagikan tautan ini kepada siswa untuk mengisi data Laporan PKL. Form dapat diisi tanpa login dan semua kolom opsional.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Input readOnly value={formLink} aria-label="Link form customer" className="font-mono text-xs sm:text-sm" onFocus={(e) => e.currentTarget.select()} />
+          <Button variant="secondary" icon={Copy} onClick={async () => toast((await copyText(formLink)) ? 'Link form disalin' : 'Gagal menyalin', 'info')}>Salin link</Button>
+        </div>
       </Section>
 
       <Section title="Nomor order & estimasi" icon={Hash}>
@@ -127,8 +115,6 @@ export default function Settings() {
         </form>
       </Section>
 
-      <ConfirmDialog open={Boolean(delCat)} danger title="Hapus kategori?" confirmLabel="Ya, hapus" message={delCat?.name}
-        onConfirm={async () => { if (delCat) { await deleteCategory(delCat.id); setDelCat(null); await refresh(); toast('Kategori dihapus') } }} onClose={() => setDelCat(null)} />
     </div>
   )
 }

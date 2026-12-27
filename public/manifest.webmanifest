@@ -1,7 +1,7 @@
 {
   "name": "KRISNA ORDER FLOW",
   "short_name": "Order Flow",
-  "description": "Antrean FIFO dan produksi pesanan percetakan KRISNA DIGITAL",
+  "description": "Antrean pembuatan Laporan PKL siswa KRISNA DIGITAL",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -25,16 +25,16 @@ export interface WaCtx {
 
 export const WA_TEMPLATES = {
   received: (c: WaCtx) =>
-    `Halo ${c.customerName}, pesanan Anda di ${c.shopName} sudah kami terima.\n\nNo. Pesanan: ${c.orderCode}\nPekerjaan: ${c.jobName}\n\nTerima kasih.`,
+    `Halo ${c.customerName}, data Laporan PKL Anda di ${c.shopName} sudah kami terima.\n\nNo. Antrean: ${c.orderCode}\nNama Pesanan: ${c.jobName}\n\nTerima kasih.`,
   tracking: (c: WaCtx) =>
-    `Halo ${c.customerName}, berikut kode lacak pesanan Anda di ${c.shopName}.\n\nKode lacak: ${c.trackToken}\nPantau status pesanan di:\n${c.trackUrl}`,
+    `Halo ${c.customerName}, berikut kode lacak antrean Laporan PKL Anda di ${c.shopName}.\n\nKode lacak: ${c.trackToken}\nPantau status di:\n${c.trackUrl}`,
   ready: (c: WaCtx) =>
-    `Halo ${c.customerName}, pesanan Anda (${c.orderCode} - ${c.jobName}) sudah SIAP DIAMBIL di ${c.shopName}. Terima kasih.`,
+    `Halo ${c.customerName}, Laporan PKL Anda (${c.orderCode} - ${c.jobName}) sudah SIAP diambil di ${c.shopName}. Terima kasih.`,
 } as const
 
 export type WaTemplateKey = keyof typeof WA_TEMPLATES
 export const WA_TEMPLATE_LABEL: Record<WaTemplateKey, string> = {
-  received: 'Konfirmasi pesanan diterima',
-  tracking: 'Kode order & link tracking',
-  ready: 'Pesanan siap diambil',
+  received: 'Konfirmasi data diterima',
+  tracking: 'Kode lacak & link tracking',
+  ready: 'Laporan siap diambil',
 }

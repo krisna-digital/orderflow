@@ -160,7 +160,7 @@ describe('Pembayaran & integritas data', () => {
     await expectFail(db.query(`update public.orders set status = 'completed' where id = $1`, [o.id]), /tidak boleh diubah langsung/)
     await expectFail(db.query(`update public.orders set received_at = now() - interval '9 days' where id = $1`, [o.id]), /tidak boleh diubah langsung/)
     await expectFail(db.query(`update public.orders set order_code = 'KD-HACK' where id = $1`, [o.id]), /tidak boleh diubah langsung/)
-    await db.query(`update public.orders set admin_notes = 'ok', job_name = 'Baru' where id = $1`, [o.id]) // kolom biasa boleh
+    await db.query(`update public.orders set class_no = 'XII PH 1', job_name = 'Baru' where id = $1`, [o.id]) // kolom biasa boleh
   })
 
   it('soft delete hanya untuk draft/selesai/batal dan tercatat di audit log', async () => {
@@ -220,9 +220,9 @@ describe('Keamanan akses (RLS & grant)', () => {
 describe('Public tracking (fungsi untuk Edge Function)', () => {
   it('kode valid hanya mengembalikan field publik; kode salah mengembalikan null', async () => {
     const o = await newOrder(db, 'Budi Santoso', {
-      job_name: 'Spanduk Toko',
+      job_name: 'Laporan PKL', pkl_place: 'Hotel Rahasia', class_no: 'XII PH 1',
       customer_phone: '081234567890', price: 500000, down_payment: 100000,
-      notes: 'catatan internal', admin_notes: 'admin only',
+      specification: 'catatan internal', notes: 'catatan pekerjaan', admin_notes: 'admin only',
     })
     await db.query(`select public.change_status($1, 'on_hold', 'ALASAN-INTERNAL-RAHASIA')`, [o.id])
     const t = await db.query<{ token: string }>(`select token from public.tracking_tokens where order_id = $1`, [o.id])
@@ -235,7 +235,7 @@ describe('Public tracking (fungsi untuk Edge Function)', () => {
     expect(payload.order_code).toBe(o.order_code)
     expect(payload.status).toBe('on_hold')
     const json = JSON.stringify(payload)
-    for (const secret of ['081234567890', '500000', '100000', 'catatan internal', 'admin only', 'ALASAN-INTERNAL-RAHASIA', 'Budi Santoso', 'customer_phone', 'price', 'down_payment', 'storage_path']) {
+    for (const secret of ['081234567890', '500000', '100000', 'catatan internal', 'catatan pekerjaan', 'admin only', 'ALASAN-INTERNAL-RAHASIA', 'Budi Santoso', 'Hotel Rahasia', 'XII PH 1', 'customer_phone', 'price', 'down_payment', 'storage_path', 'pkl_place', 'class_no']) {
       expect(json).not.toContain(secret)
     }
     expect(Object.keys(payload).sort()).toEqual(
@@ -262,6 +262,95 @@ describe('Public tracking (fungsi untuk Edge Function)', () => {
     const hit = async (k: string) => (await db.query<{ ok: boolean }>(`select public.check_rate_limit($1, 3, 60) ok`, [k])).rows[0].ok
     expect([await hit('ip1'), await hit('ip1'), await hit('ip1'), await hit('ip1')]).toEqual([true, true, true, false])
     expect(await hit('ip2')).toBe(true)
+  })
+})
+
+describe('Formulir PKL publik (RPC khusus service_role)', () => {
+  it('semua kolom opsional: kiriman kosong tetap membuat antrean dengan data null', async () => {
+    await as(db, 'service')
+    const r = await db.query<{ r: { id: string; order_code: string; tracking_token: string } }>(
+      `select public.create_public_order('{}'::jsonb) r`)
+    const out = r.rows[0].r
+    expect(out.order_code).toMatch(/^KD-\d{6}-001$/)
+    expect(out.tracking_token).toMatch(/^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/)
+    expect(out.id).toBeTruthy()
+
+    await as(db, 'admin')
+    const o = await db.query<Record<string, unknown>>(`select * from public.orders where id = $1`, [out.id])
+    expect(o.rows[0]).toMatchObject({
+      customer_name: null, job_name: null, pkl_place: null, class_no: null, nis_nisn: null,
+      status: 'waiting', is_draft: false, payment_status: 'unpaid',
+    })
+    const log = await db.query<{ n: number }>(`select count(*)::int n from public.order_status_logs where order_id = $1`, [out.id])
+    expect(log.rows[0].n).toBe(1)
+    const v = await db.query<{ queue_position: number }>(`select queue_position from public.v_queue where id = $1`, [out.id])
+    expect(v.rows[0].queue_position).toBe(1)
+  })
+
+  it('job_name otomatis mengikuti Tempat PKL dan semua field PKL tersimpan', async () => {
+    await as(db, 'service')
+    const r = await db.query<{ r: { id: string } }>(
+      `select public.create_public_order($1::jsonb) r`,
+      [JSON.stringify({
+        customer_name: ' Siti ', pkl_place: ' Hotel Tentrem ', class_no: 'XII PH 1', competency: 'Perhotelan',
+        nis_nisn: '123', pkl_period: 'Juli–September', mentor_teacher: 'Bu Rina', head_of_program: 'Pak Andi',
+        principal: 'Bu Sari', vice_principal_curriculum: 'Pak Budi', vice_principal_humas: 'Bu Dewi',
+        hrd_name: 'Pak Joko', training_activity: 'Shift', morning_shift_tasks: 'Breakfast',
+        evening_shift_tasks: 'Dinner', job_name: 'Diabaikan',
+      })],
+    )
+    await as(db, 'admin')
+    const o = await db.query<Record<string, unknown>>(`select * from public.orders where id = $1`, [r.rows[0].r.id])
+    expect(o.rows[0]).toMatchObject({
+      customer_name: 'Siti', job_name: 'Hotel Tentrem', pkl_place: 'Hotel Tentrem', class_no: 'XII PH 1',
+      competency: 'Perhotelan', nis_nisn: '123', pkl_period: 'Juli–September', mentor_teacher: 'Bu Rina',
+      head_of_program: 'Pak Andi', principal: 'Bu Sari', vice_principal_curriculum: 'Pak Budi',
+      vice_principal_humas: 'Bu Dewi', hrd_name: 'Pak Joko', training_activity: 'Shift',
+      morning_shift_tasks: 'Breakfast', evening_shift_tasks: 'Dinner',
+      price: '0.00', discount: '0.00', down_payment: '0.00',
+    })
+  })
+
+  it('hanya service_role yang dapat memanggil RPC publik; anon & user biasa ditolak', async () => {
+    await as(db, 'anon')
+    await expectFail(db.query(`select public.create_public_order('{}'::jsonb)`), /permission denied/)
+    await expectFail(db.query(`select public.discard_public_order(gen_random_uuid())`), /permission denied/)
+    await as(db, 'stranger')
+    await expectFail(db.query(`select public.create_public_order('{}'::jsonb)`), /permission denied/)
+    await expectFail(db.query(`select public.discard_public_order(gen_random_uuid())`), /permission denied/)
+  })
+
+  it('discard_public_order membatalkan antrean yang gagal diunggah tanpa menyisakan token/log', async () => {
+    await as(db, 'service')
+    const r = await db.query<{ r: { id: string } }>(
+      `select public.create_public_order('{"pkl_place":"Hotel X"}'::jsonb) r`)
+    const id = r.rows[0].r.id
+    await db.query(`select public.discard_public_order($1)`, [id])
+    await as(db, 'admin')
+    expect((await db.query(`select id from public.orders where id = $1`, [id])).rows).toHaveLength(0)
+    expect((await db.query(`select id from public.tracking_tokens where order_id = $1`, [id])).rows).toHaveLength(0)
+    expect((await db.query(`select id from public.order_status_logs where order_id = $1`, [id])).rows).toHaveLength(0)
+  })
+
+  it('create_order admin menerima semua kolom kosong; kolom & kategori lama sudah dihapus', async () => {
+    const r = await db.query<{ id: string }>(`select id from public.create_order('{}'::jsonb)`)
+    expect(r.rows[0].id).toBeTruthy()
+    const cols = await db.query<{ column_name: string }>(
+      `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'orders'`)
+    const names = cols.rows.map((x) => x.column_name)
+    for (const old of ['category_id', 'specification', 'size', 'material', 'quantity', 'color', 'notes', 'admin_notes']) {
+      expect(names).not.toContain(old)
+    }
+    for (const added of [
+      'class_no', 'competency', 'nis_nisn', 'pkl_place', 'pkl_period', 'mentor_teacher',
+      'head_of_program', 'principal', 'vice_principal_curriculum', 'vice_principal_humas',
+      'hrd_name', 'training_activity', 'morning_shift_tasks', 'evening_shift_tasks',
+    ]) {
+      expect(names).toContain(added)
+    }
+    const tbl = await db.query<{ n: number }>(
+      `select count(*)::int n from information_schema.tables where table_schema = 'public' and table_name = 'order_categories'`)
+    expect(tbl.rows[0].n).toBe(0)
   })
 })
 

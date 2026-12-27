@@ -2,29 +2,30 @@ export type OrderStatus =
   | 'waiting' | 'processing' | 'on_hold' | 'quality_check' | 'ready' | 'completed' | 'cancelled'
 export type Priority = 'normal' | 'urgent' | 'very_urgent'
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid'
-
-export interface Category {
-  id: string
-  name: string
-  sort_order: number
-  is_active: boolean
-}
+export type AttachmentKind = 'foto_magang' | 'struktur_organisasi'
 
 export interface Order {
   id: string
   seq: number
   order_code: string
-  customer_name: string
+  customer_name: string | null
   customer_phone: string | null
-  category_id: string | null
-  job_name: string
-  specification: string | null
-  size: string | null
-  material: string | null
-  quantity: number
-  color: string | null
-  notes: string | null
-  admin_notes: string | null
+  /** Nama pesanan (placeholder: nama hotel training). Untuk kiriman publik = Tempat PKL. */
+  job_name: string | null
+  class_no: string | null
+  competency: string | null
+  nis_nisn: string | null
+  pkl_place: string | null
+  pkl_period: string | null
+  mentor_teacher: string | null
+  head_of_program: string | null
+  principal: string | null
+  vice_principal_curriculum: string | null
+  vice_principal_humas: string | null
+  hrd_name: string | null
+  training_activity: string | null
+  morning_shift_tasks: string | null
+  evening_shift_tasks: string | null
   received_at: string
   deadline: string | null
   estimated_completion: string | null
@@ -48,9 +49,8 @@ export interface Order {
   updated_at: string
 }
 
-/** Order + nama kategori (hasil join) */
+/** Order + posisi antrean dari view v_queue */
 export interface OrderRow extends Order {
-  category?: { name: string } | null
   queue_position?: number | null
 }
 
@@ -80,6 +80,7 @@ export interface PriorityLog {
 export interface Attachment {
   id: string
   order_id: string
+  kind: AttachmentKind
   storage_path: string
   file_name: string
   mime_type: string | null
@@ -88,18 +89,24 @@ export interface Attachment {
   deleted_at: string | null
 }
 
+/** Field teks formulir PKL (semua opsional). */
 export interface OrderInput {
   customer_name: string
-  customer_phone: string
-  category_id: string
   job_name: string
-  specification: string
-  size: string
-  material: string
-  quantity: number
-  color: string
-  notes: string
-  admin_notes: string
+  class_no: string
+  competency: string
+  nis_nisn: string
+  pkl_place: string
+  pkl_period: string
+  mentor_teacher: string
+  head_of_program: string
+  principal: string
+  vice_principal_curriculum: string
+  vice_principal_humas: string
+  hrd_name: string
+  training_activity: string
+  morning_shift_tasks: string
+  evening_shift_tasks: string
   deadline: string
   estimated_completion: string
   price: number
@@ -110,8 +117,8 @@ export interface OrderInput {
 export interface QueueItem {
   id: string
   order_code: string
-  customer_name: string
-  job_name: string
+  customer_name: string | null
+  job_name: string | null
   priority: Priority
   deadline: string | null
   received_at: string
@@ -128,9 +135,9 @@ export interface DashboardStats {
   completed_today: number
   late: number
   next_queue: QueueItem[]
-  due_soon: { id: string; order_code: string; customer_name: string; job_name: string; status: OrderStatus; deadline: string }[]
+  due_soon: { id: string; order_code: string; customer_name: string | null; job_name: string | null; status: OrderStatus; deadline: string }[]
   recent_activity: {
-    order_id: string; order_code: string; customer_name: string
+    order_id: string; order_code: string; customer_name: string | null
     from_status: OrderStatus | null; to_status: OrderStatus; at: string
   }[]
   chart: { day: string; incoming: number; completed: number }[]
@@ -150,7 +157,7 @@ export interface ReportSummary {
 
 export interface PublicOrder {
   order_code: string
-  job_name: string
+  job_name: string | null
   received_at: string
   status: OrderStatus
   estimated_completion: string | null

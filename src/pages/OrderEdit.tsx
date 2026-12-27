@@ -19,9 +19,13 @@ export default function OrderEdit() {
     const o = data?.order
     if (!o) return emptyInput()
     return {
-      customer_name: o.customer_name, customer_phone: o.customer_phone ?? '', category_id: o.category_id ?? '',
-      job_name: o.job_name, specification: o.specification ?? '', size: o.size ?? '', material: o.material ?? '',
-      quantity: o.quantity, color: o.color ?? '', notes: o.notes ?? '', admin_notes: o.admin_notes ?? '',
+      customer_name: o.customer_name ?? '', job_name: o.job_name ?? '',
+      class_no: o.class_no ?? '', competency: o.competency ?? '', nis_nisn: o.nis_nisn ?? '',
+      pkl_place: o.pkl_place ?? '', pkl_period: o.pkl_period ?? '', mentor_teacher: o.mentor_teacher ?? '',
+      head_of_program: o.head_of_program ?? '', principal: o.principal ?? '',
+      vice_principal_curriculum: o.vice_principal_curriculum ?? '', vice_principal_humas: o.vice_principal_humas ?? '',
+      hrd_name: o.hrd_name ?? '', training_activity: o.training_activity ?? '',
+      morning_shift_tasks: o.morning_shift_tasks ?? '', evening_shift_tasks: o.evening_shift_tasks ?? '',
       deadline: o.deadline ?? '', estimated_completion: o.estimated_completion ?? '',
       price: Number(o.price), discount: Number(o.discount), down_payment: Number(o.down_payment),
     }
@@ -40,7 +44,7 @@ export default function OrderEdit() {
   if (error || !data) return <ErrorState message={error ?? 'Tidak ditemukan'} onRetry={() => void reload()} />
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title={`Ubah ${data.order.order_code}`} subtitle="Nomor pesanan, waktu masuk, status, dan prioritas tidak dapat diubah dari sini." />
+      <PageHeader title={`Ubah ${data.order.order_code}`} subtitle="Nomor antrean, waktu masuk, status, dan prioritas tidak dapat diubah dari sini. Semua kolom opsional." />
       <OrderForm mode="edit" initial={initial} submitting={busy} onSubmit={(v) => save(v)} />
     </div>
   )

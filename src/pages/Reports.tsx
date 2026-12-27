@@ -41,8 +41,8 @@ export default function Reports() {
   }
 
   const cards: [string, string][] = s ? [
-    ['Pesanan masuk', String(s.incoming)], ['Pesanan selesai', String(s.completed)], ['Pesanan tertunda', String(s.on_hold)],
-    ['Pesanan terlambat', String(s.late)], ['Pesanan dibatalkan', String(s.cancelled)], ['Rata-rata pengerjaan', formatDuration(s.avg_production_seconds)],
+    ['Antrean masuk', String(s.incoming)], ['Selesai', String(s.completed)], ['Tertunda', String(s.on_hold)],
+    ['Terlambat', String(s.late)], ['Dibatalkan', String(s.cancelled)], ['Rata-rata pengerjaan', formatDuration(s.avg_production_seconds)],
     ['Total transaksi', formatRupiah(s.total_transaction)], ['Total pembayaran', formatRupiah(s.total_paid)], ['Sisa pembayaran', formatRupiah(s.total_balance)],
   ] : []
 
@@ -73,19 +73,19 @@ export default function Reports() {
           ))}
       </div>
 
-      <h2 className="mb-3 mt-6 font-semibold">Daftar pesanan {rows.data ? `(${rows.data.length})` : ''}</h2>
+      <h2 className="mb-3 mt-6 font-semibold">Daftar antrean {rows.data ? `(${rows.data.length})` : ''}</h2>
       {rows.error && <ErrorState message={rows.error} onRetry={() => void rows.reload()} />}
       {rows.loading ? <Skeleton className="h-40" /> : rows.data && rows.data.length === 0 ? <p className="card p-6 text-center text-sm text-muted">Tidak ada pesanan pada rentang ini.</p> : rows.data && (
         <>
           <div className="card hidden overflow-x-auto md:block" data-lenis-prevent>
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="bg-subtle text-xs uppercase text-muted"><tr>
-                {['No. Order', 'Diterima', 'Pelanggan', 'Pekerjaan', 'Status', 'Total', 'DP', 'Sisa'].map((h, i) => <th key={h} className={`px-3 py-3 ${i > 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+                {['No. Antrean', 'Diterima', 'Nama', 'Nama Pesanan', 'Status', 'Total', 'DP', 'Sisa'].map((h, i) => <th key={h} className={`px-3 py-3 ${i > 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.data.slice(0, show).map((o) => (
                   <tr key={o.id}><td className="px-3 py-2.5 font-mono font-semibold"><Link to={`/orders/${o.id}`} className="text-brand">{o.order_code}</Link></td>
-                    <td className="whitespace-nowrap px-3 py-2.5">{formatDateTime(o.received_at)}</td><td className="max-w-[10rem] truncate px-3 py-2.5">{o.customer_name}</td>
-                    <td className="max-w-[12rem] truncate px-3 py-2.5">{o.job_name}</td><td className="px-3 py-2.5"><StatusBadge status={o.status} short /></td>
+                    <td className="whitespace-nowrap px-3 py-2.5">{formatDateTime(o.received_at)}</td><td className="max-w-[10rem] truncate px-3 py-2.5">{o.customer_name || 'Tanpa nama'}</td>
+                    <td className="max-w-[12rem] truncate px-3 py-2.5">{o.job_name || o.pkl_place || '—'}</td><td className="px-3 py-2.5"><StatusBadge status={o.status} short /></td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(o.total)}</td><td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(o.down_payment)}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{formatRupiah(o.balance)}</td></tr>
                 ))}
@@ -96,7 +96,7 @@ export default function Reports() {
             {rows.data.slice(0, show).map((o) => (
               <li key={o.id}><Link to={`/orders/${o.id}`} className="card block p-3.5">
                 <div className="flex items-start justify-between gap-2"><span className="font-mono text-xs font-semibold text-brand">{o.order_code}</span><StatusBadge status={o.status} short /></div>
-                <p className="truncate font-semibold">{o.customer_name}</p><p className="truncate text-sm text-muted">{o.job_name}</p>
+                <p className="truncate font-semibold">{o.customer_name || 'Tanpa nama'}</p><p className="truncate text-sm text-muted">{o.job_name || o.pkl_place || 'Tanpa nama pesanan'}</p>
                 <p className="mt-1 text-xs text-muted">Total {formatRupiah(o.total)} · Sisa {formatRupiah(o.balance)}</p>
               </Link></li>
             ))}

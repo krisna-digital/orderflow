@@ -5,7 +5,7 @@ import type {
   Attachment, Order, OrderInput, OrderRow, OrderStatus, Priority, PriorityLog, StatusLog,
 } from '../types/db'
 
-const SELECT = '*, category:order_categories(name)'
+const SELECT = '*'
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -19,7 +19,7 @@ function toPayload(i: Partial<OrderInput>): Record<string, unknown> {
 
 export async function createOrder(input: OrderInput, draft = false): Promise<Order> {
   const res = await supabase.rpc('create_order', { p: toPayload(input), p_draft: draft })
-  return unwrap(res) as Order
+  return unwrap(res) as unknown as Order
 }
 
 export async function updateOrder(id: string, patch: Partial<OrderInput>): Promise<void> {
@@ -27,8 +27,6 @@ export async function updateOrder(id: string, patch: Partial<OrderInput>): Promi
   for (const [k, v] of Object.entries(patch)) {
     clean[k] = typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v
   }
-  if ('customer_name' in clean && !clean.customer_name) throw new Error('Nama pelanggan wajib diisi')
-  if ('job_name' in clean && !clean.job_name) throw new Error('Nama pekerjaan wajib diisi')
   const res = await supabase.from('orders').update(clean).eq('id', id)
   if (res.error) throw new Error(res.error.message)
 }
@@ -37,22 +35,22 @@ export async function changeStatus(id: string, to: OrderStatus, reason?: string,
   const res = await supabase.rpc('change_status', {
     p_order_id: id, p_to: to, p_reason: reason?.trim() || null, p_note: note?.trim() || null,
   })
-  return unwrap(res) as Order
+  return unwrap(res) as unknown as Order
 }
 
 export async function setPriority(id: string, priority: Priority, reason: string): Promise<Order> {
   const res = await supabase.rpc('set_priority', { p_order_id: id, p_priority: priority, p_reason: reason })
-  return unwrap(res) as Order
+  return unwrap(res) as unknown as Order
 }
 
 export async function takeNext(): Promise<Order | null> {
   const res = await supabase.rpc('take_next_order')
-  const o = unwrap(res) as Order | null
+  const o = unwrap(res) as unknown as Order | null
   return o && o.id ? o : null
 }
 
 export async function publishDraft(id: string): Promise<Order> {
-  return unwrap(await supabase.rpc('publish_draft', { p_order_id: id })) as Order
+  return unwrap(await supabase.rpc('publish_draft', { p_order_id: id })) as unknown as Order
 }
 
 export async function softDelete(id: string): Promise<void> {
@@ -104,7 +102,7 @@ export async function fetchDetail(id: string): Promise<DetailBundle> {
     supabase.from('v_queue').select('queue_position').eq('id', id).maybeSingle(),
   ])
   const order = unwrap(o) as unknown as OrderRow | null
-  if (!order || order.deleted_at) throw new Error('Pesanan tidak ditemukan')
+  if (!order || order.deleted_at) throw new Error('Pendaftaran tidak ditemukan')
   order.queue_position = (qp.data as { queue_position: number } | null)?.queue_position ?? null
   return {
     order,
@@ -116,7 +114,6 @@ export async function fetchDetail(id: string): Promise<DetailBundle> {
 
 export interface HistoryFilter {
   q: string
-  categoryId: string
   status: '' | 'completed' | 'cancelled'
   from: string // yyyy-mm-dd
   to: string
@@ -128,8 +125,7 @@ export async function fetchHistory(f: HistoryFilter): Promise<{ rows: OrderRow[]
   let q = supabase.from('orders').select(SELECT, { count: 'exact' })
     .in('status', f.status ? [f.status] : ['completed', 'cancelled']).is('deleted_at', null)
   const term = sanitizeSearch(f.q)
-  if (term) q = q.or(`order_code.ilike.%${term}%,customer_name.ilike.%${term}%,job_name.ilike.%${term}%`)
-  if (f.categoryId) q = q.eq('category_id', f.categoryId)
+  if (term) q = q.or(`order_code.ilike.%${term}%,customer_name.ilike.%${term}%,job_name.ilike.%${term}%,pkl_place.ilike.%${term}%`)
   if (f.from) q = q.gte('received_at', new Date(`${f.from}T00:00:00`).toISOString())
   if (f.to) q = q.lt('received_at', new Date(new Date(`${f.to}T00:00:00`).getTime() + 86_400_000).toISOString())
   const from = (f.page - 1) * f.pageSize

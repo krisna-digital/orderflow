@@ -10,6 +10,7 @@ import { isConfigured } from './lib/env'
 import Login from './pages/Login'
 import Track from './pages/Track'
 import NotFound from './pages/NotFound'
+import PublicForm from './pages/PublicForm'
 
 // Halaman admin dimuat malas agar halaman tracking publik tetap ringan
 const Dashboard = lazy(() => import('./pages/Dashboard'))
@@ -58,6 +59,8 @@ export default function App() {
             <HashRouter>
               <Suspense fallback={<Loading />}>
                 <Routes>
+                  <Route path="/form" element={<PublicForm />} />
+                  <Route path="/daftar" element={<Navigate to="/form" replace />} />
                   <Route path="/track" element={<Track />} />
                   <Route path="/login" element={<Login />} />
                   <Route element={<Protected><AdminLayout /></Protected>}>

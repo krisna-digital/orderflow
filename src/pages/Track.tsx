@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, MessageCircle, PauseCircle, Search, XCircle } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { AlertCircle, CheckCircle2, FilePlus2, MessageCircle, PauseCircle, Search, XCircle } from 'lucide-react'
 import { BrandMark } from '../components/Brand'
 import { Button, Input, Skeleton } from '../components/ui'
 import { StatusBadge } from '../components/badges'
@@ -58,9 +58,12 @@ export default function Track() {
     <div className="min-h-dvh bg-app">
       <SmoothScroll />
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-          <BrandMark size={36} />
-          <div className="leading-tight"><p className="text-sm font-bold">{order?.shop.name || env.brandName}</p><p className="text-xs text-muted">Lacak pesanan</p></div>
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandMark size={36} />
+            <div className="min-w-0 leading-tight"><p className="truncate text-sm font-bold">{order?.shop.name || env.brandName}</p><p className="truncate text-xs text-muted">Lacak Laporan PKL</p></div>
+          </div>
+          <Link to="/form" className="btn-ghost btn-sm shrink-0"><FilePlus2 className="h-4 w-4" />Isi formulir</Link>
         </div>
       </header>
 
@@ -70,7 +73,7 @@ export default function Track() {
           <Input id="code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="XXXX-XXXX-XXXX-XXXX"
             autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} className="font-mono tracking-wider" />
           <p className="hint">Kode lacak tertera pada nota atau dikirim melalui WhatsApp.</p>
-          <Button type="submit" size="lg" block icon={Search} loading={loading} className="mt-3">Lacak pesanan</Button>
+          <Button type="submit" size="lg" block icon={Search} loading={loading} className="mt-3">Lacak laporan</Button>
         </form>
 
         {error && (
@@ -85,7 +88,7 @@ export default function Track() {
             <div>
               <p className="text-xs text-muted">Nomor pesanan</p>
               <p className="break-all font-mono text-xl font-bold text-brand">{order.order_code}</p>
-              <p className="mt-1 font-semibold">{order.job_name}</p>
+              <p className="mt-1 font-semibold">{order.job_name || 'Laporan PKL'}</p>
               <div className="mt-2"><StatusBadge status={order.status} className="!px-3 !py-1.5 !text-sm" /></div>
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
                 <div><dt className="text-muted">Diterima</dt><dd className="font-medium">{formatDateTime(order.received_at)}</dd></div>
@@ -96,29 +99,29 @@ export default function Track() {
 
             {order.status === 'ready' && (
               <div className="flex gap-3 rounded-xl bg-st-ready/10 p-3 text-st-ready"><CheckCircle2 className="h-5 w-5 shrink-0" />
-                <p className="text-sm font-medium">Pesanan Anda sudah siap diambil. Silakan datang ke {order.shop.name}.</p></div>
+                <p className="text-sm font-medium">Laporan PKL Anda sudah siap diambil di {order.shop.name}.</p></div>
             )}
             {order.status === 'completed' && (
               <div className="flex gap-3 rounded-xl bg-st-done/10 p-3 text-st-done"><CheckCircle2 className="h-5 w-5 shrink-0" />
-                <p className="text-sm font-medium">Pesanan telah selesai{order.completed_at ? ` pada ${formatDateTime(order.completed_at)}` : ''}. Terima kasih.</p></div>
+                <p className="text-sm font-medium">Laporan PKL telah selesai{order.completed_at ? ` pada ${formatDateTime(order.completed_at)}` : ''}. Terima kasih.</p></div>
             )}
             {onHold && (
               <div className="flex gap-3 rounded-xl bg-st-hold/10 p-3 text-st-hold"><PauseCircle className="h-5 w-5 shrink-0" />
-                <p className="text-sm font-medium">Pesanan Anda sedang tertunda. Hubungi kami untuk informasi lebih lanjut.</p></div>
+                <p className="text-sm font-medium">Laporan PKL Anda sedang tertunda. Hubungi kami untuk informasi lebih lanjut.</p></div>
             )}
             {order.status === 'cancelled' && (
               <div className="flex gap-3 rounded-xl bg-st-cancel/10 p-3 text-st-cancel"><XCircle className="h-5 w-5 shrink-0" />
-                <p className="text-sm font-medium">Pesanan ini telah dibatalkan{order.cancelled_at ? ` pada ${formatDateTime(order.cancelled_at)}` : ''}. Hubungi kami bila ada pertanyaan.</p></div>
+                <p className="text-sm font-medium">Laporan PKL ini telah dibatalkan{order.cancelled_at ? ` pada ${formatDateTime(order.cancelled_at)}` : ''}. Hubungi kami bila ada pertanyaan.</p></div>
             )}
 
             <div>
-              <h2 className="mb-4 font-semibold">Progres pesanan</h2>
+              <h2 className="mb-4 font-semibold">Progres laporan</h2>
               <StepTimeline steps={steps} holdLabel={onHold ? 'Tertunda' : undefined} />
             </div>
 
             {wa && (
               <a className="btn-primary btn-lg w-full" target="_blank" rel="noopener noreferrer"
-                href={`https://wa.me/${wa}?text=${encodeURIComponent(`Halo ${order.shop.name}, saya ingin menanyakan pesanan ${order.order_code}.`)}`}>
+                href={`https://wa.me/${wa}?text=${encodeURIComponent(`Halo ${order.shop.name}, saya ingin menanyakan laporan PKL ${order.order_code}.`)}`}>
                 <MessageCircle className="h-5 w-5" />Hubungi via WhatsApp
               </a>
             )}

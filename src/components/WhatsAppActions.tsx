@@ -8,12 +8,12 @@ import type { Order } from '../types/db'
  * Tombol WhatsApp berbasis tautan wa.me. Pesan hanya TERBUKA di WhatsApp;
  * terkirim atau tidaknya bergantung pada admin menekan kirim di sana.
  */
-export function WhatsAppActions({ order, token }: { order: Pick<Order, 'customer_name' | 'customer_phone' | 'order_code' | 'job_name'>; token: string | null }) {
+export function WhatsAppActions({ order, token }: { order: Pick<Order, 'customer_name' | 'customer_phone' | 'order_code' | 'job_name' | 'pkl_place'>; token: string | null }) {
   const { settings } = useAppData()
   if (!token) return null
   const ctx = {
     shopName: settings.business.name || 'KRISNA DIGITAL',
-    customerName: order.customer_name, orderCode: order.order_code, jobName: order.job_name,
+    customerName: order.customer_name || 'Kak', orderCode: order.order_code, jobName: order.job_name || order.pkl_place || 'Laporan PKL',
     trackToken: token, trackUrl: trackingUrl(token),
   }
   const keys = Object.keys(WA_TEMPLATES) as WaTemplateKey[]

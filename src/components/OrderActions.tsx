@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Calendar, ChevronUp, ExternalLink, Hash, PauseCircle, Tag, User } from 'lucide-react'
+import { ArrowRight, Calendar, ChevronUp, ExternalLink, Hash, PauseCircle, User } from 'lucide-react'
 import { Button, InfoRow } from './ui'
 import { ConfirmDialog, Modal } from './Modal'
 import { LateBadge, PayBadge, PriorityBadge, StatusBadge } from './badges'
@@ -67,7 +67,7 @@ export function useOrderActions(onDone: () => void) {
         reason={o && to ? reasonFor(o, to) : undefined}
         message={o && to && (
           <div className="space-y-2">
-            <p><b>{o.order_code}</b> · {o.customer_name}</p>
+            <p><b>{o.order_code}</b> · {o.customer_name || 'Tanpa nama'}</p>
             <p>{STATUS_META[o.status].label} <ArrowRight className="mx-1 inline h-4 w-4" /> <b>{STATUS_META[to].label}</b></p>
             {isSkip(o, to) && <p className="rounded-xl bg-st-hold/10 p-3 text-st-hold">Pesanan ini berada di posisi {o.queue_position} dalam antrean. Mendahului antrean akan dicatat.</p>}
             {warnBalance && <p className="rounded-xl bg-st-hold/10 p-3 text-st-hold">Sisa pembayaran {formatRupiah(o.balance)} belum lunas.</p>}
@@ -87,7 +87,7 @@ export function useOrderActions(onDone: () => void) {
         {prio && (
           <div className="space-y-4">
             <p className="text-sm text-muted">
-              <b className="text-ink">{prio.order_code}</b> · {prio.customer_name}. Prioritas hanya memengaruhi urutan pengerjaan;
+              <b className="text-ink">{prio.order_code}</b> · {prio.customer_name || 'Tanpa nama'}. Prioritas hanya memengaruhi urutan pengerjaan;
               waktu masuk asli tidak berubah dan perubahan dicatat.
             </p>
             <div className="grid gap-2" role="radiogroup" aria-label="Prioritas">
@@ -149,8 +149,8 @@ export function OrderCard({ order, actions, onOpen, draggable, onDragStart, show
               )}
               {order.order_code}
             </p>
-            <p className="mt-1 truncate font-semibold">{order.customer_name}</p>
-            <p className="truncate text-sm text-muted">{order.job_name}{order.category?.name ? ` · ${order.category.name}` : ''}</p>
+            <p className="mt-1 truncate font-semibold">{order.customer_name || 'Tanpa nama'}</p>
+            <p className="truncate text-sm text-muted">{order.job_name || order.pkl_place || 'Tanpa nama pesanan'}</p>
           </div>
           <PriorityBadge priority={order.priority} />
         </div>
@@ -193,10 +193,10 @@ export function QuickView({ order, onClose, actions }: { order: OrderRow | null;
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2"><StatusBadge status={o.status} /><PriorityBadge priority={o.priority} /><PayBadge status={o.payment_status} /></div>
           <dl className="divide-y divide-line">
-            <InfoRow label="Pelanggan"><span className="inline-flex items-center gap-1.5"><User className="h-4 w-4 text-muted" />{o.customer_name}</span></InfoRow>
-            <InfoRow label="Pekerjaan"><span className="inline-flex items-center gap-1.5"><Tag className="h-4 w-4 text-muted" />{o.job_name}</span></InfoRow>
-            <InfoRow label="Kategori">{o.category?.name}</InfoRow>
-            <InfoRow label="Spesifikasi">{[o.size, o.material, o.color, `${o.quantity} pcs`].filter(Boolean).join(' · ')}</InfoRow>
+            <InfoRow label="Nama"><span className="inline-flex items-center gap-1.5"><User className="h-4 w-4 text-muted" />{o.customer_name || '—'}</span></InfoRow>
+            <InfoRow label="Nama Pesanan">{o.job_name || o.pkl_place || '—'}</InfoRow>
+            <InfoRow label="Tempat PKL">{o.pkl_place || '—'}</InfoRow>
+            <InfoRow label="Kelas / No. Absen">{o.class_no || '—'}</InfoRow>
             <InfoRow label="Masuk"><span className="inline-flex items-center gap-1.5"><Hash className="h-4 w-4 text-muted" />{formatDateTime(o.received_at)}</span></InfoRow>
             <InfoRow label="Deadline"><span className="inline-flex items-center gap-1.5"><Calendar className="h-4 w-4 text-muted" />{formatDateTime(o.deadline)}</span></InfoRow>
             <InfoRow label="Total / sisa">{formatRupiah(o.total)} / {formatRupiah(o.balance)}</InfoRow>
