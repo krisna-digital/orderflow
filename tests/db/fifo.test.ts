@@ -296,7 +296,7 @@ describe('Formulir PKL publik (RPC khusus service_role)', () => {
     const r = await db.query<{ r: { id: string } }>(
       `select public.create_public_order($1::jsonb) r`,
       [JSON.stringify({
-        customer_name: ' Siti ', pkl_place: ' Hotel Tentrem ', class_no: 'XII PH 1', competency: 'Perhotelan',
+        customer_name: ' Siti ', customer_phone: '081234567890', pkl_place: ' Hotel Tentrem ', class_no: 'XII PH 1', competency: 'Perhotelan',
         nis_nisn: '123', pkl_period: 'Juli–September', mentor_teacher: 'Bu Rina', head_of_program: 'Pak Andi',
         principal: 'Bu Sari', vice_principal_curriculum: 'Pak Budi', vice_principal_humas: 'Bu Dewi',
         hrd_name: 'Pak Joko', training_activity: 'Shift', morning_shift_tasks: 'Breakfast',
@@ -306,7 +306,7 @@ describe('Formulir PKL publik (RPC khusus service_role)', () => {
     await as(db, 'admin')
     const o = await db.query<Record<string, unknown>>(`select * from public.orders where id = $1`, [r.rows[0].r.id])
     expect(o.rows[0]).toMatchObject({
-      customer_name: 'Siti', job_name: 'Hotel Tentrem', pkl_place: 'Hotel Tentrem', class_no: 'XII PH 1',
+      customer_name: 'Siti', customer_phone: '081234567890', job_name: 'Hotel Tentrem', pkl_place: 'Hotel Tentrem', class_no: 'XII PH 1',
       competency: 'Perhotelan', nis_nisn: '123', pkl_period: 'Juli–September', mentor_teacher: 'Bu Rina',
       head_of_program: 'Pak Andi', principal: 'Bu Sari', vice_principal_curriculum: 'Pak Budi',
       vice_principal_humas: 'Bu Dewi', hrd_name: 'Pak Joko', training_activity: 'Shift',

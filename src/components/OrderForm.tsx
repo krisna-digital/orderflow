@@ -12,7 +12,7 @@ import type { UploadFile } from '../services/files'
 import type { OrderInput } from '../types/db'
 
 export const emptyInput = (etaDays = 0): OrderInput => ({
-  customer_name: '', job_name: '', class_no: '', competency: '', nis_nisn: '',
+  customer_name: '', customer_phone: '', job_name: '', class_no: '', competency: '', nis_nisn: '',
   pkl_place: '', pkl_period: '', mentor_teacher: '', head_of_program: '', principal: '',
   vice_principal_curriculum: '', vice_principal_humas: '', hrd_name: '',
   training_activity: '', morning_shift_tasks: '', evening_shift_tasks: '',

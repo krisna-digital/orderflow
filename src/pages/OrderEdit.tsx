@@ -19,7 +19,8 @@ export default function OrderEdit() {
     const o = data?.order
     if (!o) return emptyInput()
     return {
-      customer_name: o.customer_name ?? '', job_name: o.job_name ?? '',
+      customer_name: o.customer_name ?? '', customer_phone: o.customer_phone ?? '',
+      job_name: o.job_name ?? '',
       class_no: o.class_no ?? '', competency: o.competency ?? '', nis_nisn: o.nis_nisn ?? '',
       pkl_place: o.pkl_place ?? '', pkl_period: o.pkl_period ?? '', mentor_teacher: o.mentor_teacher ?? '',
       head_of_program: o.head_of_program ?? '', principal: o.principal ?? '',

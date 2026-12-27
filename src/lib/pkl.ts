@@ -1,6 +1,6 @@
 import { PKL_FIELDS, checkUpload, type PklFieldKey, type PklTextFields, type UploadKind } from '../../supabase/functions/_shared/submission'
 
-export { PKL_FIELDS, UPLOAD_RULES, checkUpload, cleanSubmission, filledCount, formatSize, type PklFieldKey, type PklTextFields, type UploadKind } from '../../supabase/functions/_shared/submission'
+export { PKL_FIELDS, UPLOAD_RULES, checkUpload, cleanSubmission, filledCount, formatSize, normalizeWhatsApp, sanitizeWhatsAppInput, type PklFieldKey, type PklTextFields, type UploadKind } from '../../supabase/functions/_shared/submission'
 
 export const FIELD_LABEL: Record<PklFieldKey, string> = Object.fromEntries(
   PKL_FIELDS.map((f) => [f.key, f.label]),
@@ -12,6 +12,7 @@ export const FIELD_MAX: Record<PklFieldKey, number> = Object.fromEntries(
 
 export const FIELD_PLACEHOLDER: Record<PklFieldKey, string> = {
   customer_name: 'Nama lengkap',
+  customer_phone: '08xxxxxxxxxx',
   class_no: 'mis. XII PH 1 / 12',
   competency: 'mis. Perhotelan / Kuliner',
   nis_nisn: 'mis. 1234567890',

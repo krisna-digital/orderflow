@@ -92,6 +92,7 @@ export interface Attachment {
 /** Field teks formulir PKL (semua opsional). */
 export interface OrderInput {
   customer_name: string
+  customer_phone: string
   job_name: string
   class_no: string
   competency: string

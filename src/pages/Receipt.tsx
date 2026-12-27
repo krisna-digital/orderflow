@@ -73,6 +73,7 @@ export default function Receipt() {
         <p className="font-bold">{o.job_name || o.pkl_place || 'Laporan PKL'}</p>
         {[
           o.customer_name && `Nama: ${o.customer_name}`,
+          o.customer_phone && `Nomor WhatsApp: ${o.customer_phone}`,
           o.class_no && `Kelas / No. Absen: ${o.class_no}`,
           o.competency && `Kompetensi Keahlian: ${o.competency}`,
           o.nis_nisn && `NIS / NISN: ${o.nis_nisn}`,

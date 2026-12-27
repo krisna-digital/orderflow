@@ -164,6 +164,7 @@ export default function OrderDetail() {
         <Section title="Data Siswa" icon={UserRound}>
           <dl className="divide-y divide-line">
             <InfoRow label="Nama">{o.customer_name}</InfoRow>
+            <InfoRow label="Nomor WhatsApp">{o.customer_phone}</InfoRow>
             <InfoRow label="Kelas / No. Absen">{o.class_no}</InfoRow>
             <InfoRow label="Kompetensi Keahlian">{o.competency}</InfoRow>
             <InfoRow label="NIS / NISN">{o.nis_nisn}</InfoRow>

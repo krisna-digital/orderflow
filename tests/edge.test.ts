@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { normalizeToken, pickPublic, corsHeaders, rateKey, clientIp } from '../supabase/functions/_shared/token'
 import {
-  UPLOAD_RULES, checkUpload, cleanSubmission, filledCount, sniffFileKind, sniffMatchesKind,
+  UPLOAD_RULES, checkUpload, cleanSubmission, filledCount, normalizeWhatsApp, sniffFileKind, sniffMatchesKind,
 } from '../supabase/functions/_shared/submission'
 
 describe('track-order: validasi token server-side', () => {
@@ -142,9 +142,33 @@ describe('submit-order: payload teks formulir PKL (semua opsional)', () => {
     expect(r.data.pkl_place).toBeNull()
     expect(r.data.training_activity).toBe('Shift pagi\nShift sore')
     expect(r.data.nis_nisn).toBe('12345')
-    expect(Object.keys(r.data)).toHaveLength(15)
+    expect(Object.keys(r.data)).toHaveLength(16)
     expect('job_name' in r.data).toBe(false)
     expect('price' in r.data).toBe(false)
+  })
+
+  it('Nomor WhatsApp dinormalkan selalu diawali 0 (bukan 62 atau +62)', () => {
+    expect(normalizeWhatsApp('081234567890')).toEqual({ ok: true, value: '081234567890' })
+    expect(normalizeWhatsApp('+62 812-3456-7890')).toEqual({ ok: true, value: '081234567890' })
+    expect(normalizeWhatsApp('6281234567890')).toEqual({ ok: true, value: '081234567890' })
+    expect(normalizeWhatsApp('0812.3456.7890')).toEqual({ ok: true, value: '081234567890' })
+    expect(normalizeWhatsApp('81234567890')).toEqual({ ok: true, value: '081234567890' })
+
+    for (const bad of ['', '+62', '12345', '0812abc', '0812', '0212345678', '0812345678901234567890']) {
+      expect(normalizeWhatsApp(bad).ok).toBe(false)
+    }
+
+    const r = cleanSubmission({ customer_phone: ' +62 812-3456-7890 ' })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.data.customer_phone).toBe('081234567890')
+
+    const empty = cleanSubmission({ customer_phone: '   ' })
+    expect(empty.ok).toBe(true)
+    if (empty.ok) expect(empty.data.customer_phone).toBeNull()
+
+    const invalid = cleanSubmission({ customer_phone: '62812' })
+    expect(invalid.ok).toBe(false)
+    if (!invalid.ok) expect(invalid.error).toMatch(/diawali 0/)
   })
 
   it('menerima objek kosong tanpa isian dan menolak null/array/primitif', () => {

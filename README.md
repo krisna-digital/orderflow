@@ -18,7 +18,7 @@ Tautan juga tampil di menu **Pengaturan → Link form customer** (ada tombol sal
 ## Fitur
 
 - **Formulir publik `/form`** — tanpa login, mobile-first, **semua kolom opsional** (boleh sebagian atau kosong):
-  - Data Siswa: Nama; Kelas / No. Absen; Kompetensi Keahlian; NIS / NISN.
+  - Data Siswa: Nama; Nomor WhatsApp (diawali 0, bukan 62/+62); Kelas / No. Absen; Kompetensi Keahlian; NIS / NISN.
   - Data PKL: Tempat PKL; Tanggal PKL (mulai–selesai); Guru Pembimbing; Nama HRD Tempat PKL.
   - Penandatangan: Kepala Program Keahlian Perhotelan/Kuliner; Kepala Sekolah; Waka Kurikulum; Waka Humas.
   - Jam & Kegiatan Selama Training; Tugas Shift Pagi; Tugas Shift Sore.
@@ -45,7 +45,7 @@ Batas pengujian: PGlite memakai satu koneksi, jadi tes "tanpa double processing"
 ```
 src/            components, pages, layouts, hooks, services, lib, types, index.css
 supabase/
-  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports · 0006 publish_draft_fifo
+  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports · 0006 publish_draft_fifo · 0007 public_phone
   functions/    track-order (publik) · submit-order (publik) · _shared/{token,submission}.ts
   config.toml   signup dimatikan, verify_jwt=false untuk kedua fungsi publik
   seed_demo.sql data contoh opsional (awalan "DEMO")
@@ -69,8 +69,8 @@ Hanya **anon/publishable key** yang boleh ada di frontend. **Service role key ti
 1. Buat proyek di https://supabase.com lalu `supabase link --project-ref <REF>`.
 2. **Migrasi database**:
    - Proyek baru: jalankan isi `supabase/migrations/0001` → `0005` berurutan di SQL Editor (atau `supabase db push` bila riwayat migrasi masih kosong).
-   - Proyek yang sudah menjalankan 0001–0004 (mis. proyek orderFLOW lama): cukup jalankan **`20260101000005_pkl_reports.sql`** sekali. Migrasi ini menghapus kategori & kolom cetak lama, menambah kolom PKL, jenis lampiran, serta RPC `create_public_order`/`discard_public_order` (hanya `service_role`).
-   - Jangan jalankan `supabase db push` pada proyek lama yang riwayat migrasinya belum tercatat — akan mencoba mengulang 0001–0004. Gunakan `supabase db query --remote --yes` dengan isi file 0005.
+   - Proyek yang sudah menjalankan 0001–0004 (mis. proyek orderFLOW lama): cukup jalankan **`20260101000005_pkl_reports.sql`**, lalu **`20260101000006_publish_draft_fifo.sql`** (urutan draft yang dipublikasikan selalu di belakang), dan **`20260101000007_public_phone.sql`** (menyimpan Nomor WhatsApp dari formulir publik). Ketiganya hanya menambah/mengganti definisi tanpa menghapus data lama.
+   - Jangan jalankan `supabase db push` pada proyek lama yang riwayat migrasinya belum tercatat — akan mencoba mengulang 0001–0004. Gunakan `supabase db query --remote --yes` dengan isi file migrasi baru.
 3. **Matikan pendaftaran publik**: Dashboard → Authentication → Sign In / Providers → nonaktifkan *Allow new users to sign up*.
 4. **Storage** dibuat oleh migrasi 0003:
    - `order-files` — privat, hanya admin (lampiran dibuka lewat signed URL 2–5 menit).

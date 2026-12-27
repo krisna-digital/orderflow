@@ -1,6 +1,6 @@
 import { Building2, CalendarClock, FileSignature, UserRound } from 'lucide-react'
 import { Field, Input, Section, Textarea } from './ui'
-import { FIELD_LABEL, FIELD_MAX, FIELD_PLACEHOLDER, type PklFieldKey } from '../lib/pkl'
+import { FIELD_LABEL, FIELD_MAX, FIELD_PLACEHOLDER, sanitizeWhatsAppInput, type PklFieldKey } from '../lib/pkl'
 
 interface Props {
   value: Partial<Record<PklFieldKey, string | null>>
@@ -9,33 +9,40 @@ interface Props {
 
 /** Bagian formulir data siswa, PKL, penandatangan, dan kegiatan (dipakai form publik & admin). */
 export function PklFields({ value, onChange }: Props) {
-  const text = (key: PklFieldKey, opts?: { textarea?: boolean; rows?: number; className?: string }) => (
-    <Field label={FIELD_LABEL[key]} className={opts?.className}>
-      {opts?.textarea ? (
-        <Textarea
-          value={value[key] ?? ''}
-          maxLength={FIELD_MAX[key]}
-          rows={opts.rows ?? 3}
-          placeholder={FIELD_PLACEHOLDER[key]}
-          onChange={(e) => onChange(key, e.target.value)}
-        />
-      ) : (
-        <Input
-          value={value[key] ?? ''}
-          maxLength={FIELD_MAX[key]}
-          placeholder={FIELD_PLACEHOLDER[key]}
-          autoComplete="off"
-          onChange={(e) => onChange(key, e.target.value)}
-        />
-      )}
-    </Field>
-  )
+  const text = (key: PklFieldKey, opts?: { textarea?: boolean; rows?: number; className?: string; hint?: string }) => {
+    const phone = key === 'customer_phone'
+    const handle = (raw: string) => onChange(key, phone ? sanitizeWhatsAppInput(raw).slice(0, FIELD_MAX[key]) : raw)
+    return (
+      <Field label={FIELD_LABEL[key]} hint={opts?.hint} className={opts?.className}>
+        {opts?.textarea ? (
+          <Textarea
+            value={value[key] ?? ''}
+            maxLength={FIELD_MAX[key]}
+            rows={opts.rows ?? 3}
+            placeholder={FIELD_PLACEHOLDER[key]}
+            onChange={(e) => handle(e.target.value)}
+          />
+        ) : (
+          <Input
+            value={value[key] ?? ''}
+            maxLength={FIELD_MAX[key]}
+            placeholder={FIELD_PLACEHOLDER[key]}
+            type={phone ? 'tel' : undefined}
+            inputMode={phone ? 'tel' : undefined}
+            autoComplete={phone ? 'tel' : 'off'}
+            onChange={(e) => handle(e.target.value)}
+          />
+        )}
+      </Field>
+    )
+  }
 
   return (
     <>
       <Section title="Data Siswa" icon={UserRound}>
         <div className="grid gap-4 sm:grid-cols-2">
           {text('customer_name')}
+          {text('customer_phone', { hint: 'Awali dengan 0, bukan 62 atau +62. Contoh: 081234567890.' })}
           {text('class_no')}
           {text('competency')}
           {text('nis_nisn')}

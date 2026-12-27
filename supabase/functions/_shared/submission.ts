@@ -10,6 +10,7 @@ export interface PklFieldDef {
 /** Field teks formulir customer. Semua opsional (boleh kosong). */
 export const PKL_FIELDS = [
   { key: 'customer_name', label: 'Nama', max: 120 },
+  { key: 'customer_phone', label: 'Nomor WhatsApp', max: 20 },
   { key: 'class_no', label: 'Kelas / No. Absen', max: 40 },
   { key: 'competency', label: 'Kompetensi Keahlian', max: 80 },
   { key: 'nis_nisn', label: 'NIS / NISN', max: 40 },
@@ -110,6 +111,32 @@ export function checkUpload(name: string, mime: string, size: number, kind: Uplo
   return null
 }
 
+/**
+ * Rapikan Nomor WhatsApp Indonesia: simpan selalu diawali 0 (bukan 62 / +62).
+ * Prefix 62, +62, atau 8 diubah menjadi 0; simbol spasi/titik/strip dibuang.
+ */
+export function normalizeWhatsApp(input: string): { ok: true; value: string } | { ok: false; error: string } {
+  let digits = input.trim().replace(/[\s().-]/g, '')
+  if (digits.startsWith('+')) digits = digits.slice(1)
+  if (!/^\d+$/.test(digits)) {
+    return { ok: false, error: 'Nomor WhatsApp hanya boleh berisi angka dan diawali 0 (bukan 62 atau +62).' }
+  }
+  if (digits.startsWith('62')) digits = '0' + digits.slice(2)
+  else if (digits.startsWith('8')) digits = '0' + digits
+  if (!/^08\d{8,13}$/.test(digits)) {
+    return { ok: false, error: 'Nomor WhatsApp harus diawali 0, bukan 62 atau +62 (contoh 081234567890).' }
+  }
+  return { ok: true, value: digits }
+}
+
+/** Filter input Nomor WhatsApp saat diketik/di-paste: hanya angka, prefix 62/+62/8 → 0. */
+export function sanitizeWhatsAppInput(input: string): string {
+  let digits = input.replace(/\D/g, '')
+  if (digits.startsWith('62')) digits = '0' + digits.slice(2)
+  else if (digits.startsWith('8')) digits = '0' + digits
+  return digits
+}
+
 /** Validasi payload teks publik. Field tak dikenal diabaikan; kosong menjadi null. */
 export function cleanSubmission(input: unknown): { ok: true; data: PklTextFields } | { ok: false; error: string } {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -123,7 +150,12 @@ export function cleanSubmission(input: unknown): { ok: true; data: PklTextFields
     if (typeof raw !== 'string' && typeof raw !== 'number') {
       return { ok: false, error: `${f.label} tidak valid.` }
     }
-    const s = String(raw).trim()
+    let s = String(raw).trim()
+    if (f.key === 'customer_phone' && s) {
+      const wa = normalizeWhatsApp(s)
+      if (!wa.ok) return wa
+      s = wa.value
+    }
     if (s.length > f.max) return { ok: false, error: `${f.label} maksimal ${f.max} karakter.` }
     out[f.key as PklFieldKey] = s ? s : null
   }
