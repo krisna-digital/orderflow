@@ -45,7 +45,7 @@ Batas pengujian: PGlite memakai satu koneksi, jadi tes "tanpa double processing"
 ```
 src/            components, pages, layouts, hooks, services, lib, types, index.css
 supabase/
-  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports
+  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports · 0006 publish_draft_fifo
   functions/    track-order (publik) · submit-order (publik) · _shared/{token,submission}.ts
   config.toml   signup dimatikan, verify_jwt=false untuk kedua fungsi publik
   seed_demo.sql data contoh opsional (awalan "DEMO")

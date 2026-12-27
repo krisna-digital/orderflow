@@ -127,14 +127,18 @@ describe('FIFO', () => {
     expect(r.rows[0].cancel_reason).toBe('Dibatalkan pelanggan')
   })
 
-  it('draft tidak masuk antrean sampai dipublikasikan, lalu masuk paling belakang', async () => {
+  it('draft tidak masuk antrean sampai dipublikasikan, lalu selalu masuk paling belakang', async () => {
     await newOrder(db, 'A')
-    const d = await db.query<{ id: string }>(
-      `select id from public.create_order('{"customer_name":"Draft","job_name":"J"}'::jsonb, true)`)
+    const d = await db.query<{ id: string; seq: number }>(
+      `select id, seq::int seq from public.create_order('{"customer_name":"Draft","job_name":"J"}'::jsonb, true)`)
     expect(await queueNames(db)).toEqual(['A'])
-    await newOrder(db, 'B')
+    const b = await newOrder(db, 'B')
     await db.query(`select public.publish_draft($1)`, [d.rows[0].id])
     expect(await queueNames(db)).toEqual(['A', 'B', 'Draft'])
+    // seq draft diperbarui agar tetap di belakang meski timestamp sama dengan data lain
+    const after = await db.query<{ seq: number }>(`select seq::int seq from public.orders where id = $1`, [d.rows[0].id])
+    const bSeq = await db.query<{ seq: number }>(`select seq::int seq from public.orders where id = $1`, [b.id])
+    expect(after.rows[0].seq).toBeGreaterThan(bSeq.rows[0].seq)
   })
 })
 
