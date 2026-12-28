@@ -10,10 +10,27 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { clientIp, corsHeaders, rateKey } from '../_shared/token.ts'
 import {
-  UPLOAD_RULES, checkUpload, cleanSubmission, formatSize, sniffFileKind, sniffMatchesKind,
+  UPLOAD_RULES, checkUpload, cleanSubmission, fileExt, formatSize, sniffFileKind, sniffMatchesKind,
 } from '../_shared/submission.ts'
 
 const BUCKET = 'order-files'
+
+/** Content-Type untuk storage: browser kadang mengirim MIME generik/kosong. */
+function contentTypeFor(file: File): string {
+  const t = (file.type || '').toLowerCase().trim()
+  if (t && t !== 'application/octet-stream' && !t.includes('octet-stream') && t !== 'application/unknown') return t
+  const ext = fileExt(file.name)
+  if (ext === 'pdf') return 'application/pdf'
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg'
+  if (ext === 'png') return 'image/png'
+  if (ext === 'webp') return 'image/webp'
+  if (ext === 'gif') return 'image/gif'
+  if (ext === 'bmp') return 'image/bmp'
+  if (ext === 'heic') return 'image/heic'
+  if (ext === 'heif') return 'image/heif'
+  if (ext === 'avif') return 'image/avif'
+  return t || 'application/octet-stream'
+}
 
 function safeFileName(name: string): string {
   const dot = name.lastIndexOf('.')
@@ -74,19 +91,23 @@ Deno.serve(async (req: Request) => {
           return json({ ok: false, message: `Lampiran ${rule.label} tidak valid.` }, 400)
         }
         const file = entry as File
-        const err = checkUpload(file.name, file.type, file.size, kind)
+        // Nama berkas: sebagian browser mengirim path lengkap atau nama kosong
+        const fileName = (file.name || '').split(/[\\/]/).pop() || ''
+        if (!fileName) return json({ ok: false, message: `Lampiran ${rule.label} tidak valid.` }, 400)
+        const err = checkUpload(fileName, file.type, file.size, kind)
         if (err) return json({ ok: false, message: err }, 400)
         const head = new Uint8Array(await file.slice(0, 32).arrayBuffer())
         const sniff = sniffFileKind(head)
         if (!sniffMatchesKind(kind, sniff)) {
+          console.error('submit-order sniff', fileName, file.type, kind, sniff)
           return json({
             ok: false,
             message: kind === 'foto_magang'
-              ? `"${file.name}" bukan gambar yang valid. Video dan format lain tidak diizinkan.`
-              : `"${file.name}" bukan gambar atau PDF yang valid. Video tidak diizinkan.`,
+              ? `"${fileName}" bukan gambar yang valid. Video dan format lain tidak diizinkan.`
+              : `"${fileName}" bukan gambar atau PDF yang valid. Video tidak diizinkan.`,
           }, 400)
         }
-        pending.push({ kind, file })
+        pending.push({ kind, file: new File([file], fileName, { type: file.type || '' }) })
       }
     }
 
@@ -108,15 +129,21 @@ Deno.serve(async (req: Request) => {
         const path = `${order.id}/${kind}/${crypto.randomUUID()}-${safeFileName(file.name)}`
         const body = await file.arrayBuffer()
         const up = await supabase.storage.from(BUCKET).upload(path, body, {
-          contentType: file.type || 'application/octet-stream', upsert: false,
+          contentType: contentTypeFor(file), upsert: false,
         })
-        if (up.error) throw up.error
+        if (up.error) {
+          console.error('submit-order upload storage', file.name, up.error)
+          throw up.error
+        }
         uploaded.push(path)
         const ins = await supabase.from('order_attachments').insert({
           order_id: order.id, kind, storage_path: path, file_name: file.name,
-          mime_type: file.type || null, size_bytes: file.size,
+          mime_type: contentTypeFor(file), size_bytes: file.size,
         })
-        if (ins.error) throw ins.error
+        if (ins.error) {
+          console.error('submit-order insert attachment', file.name, ins.error)
+          throw ins.error
+        }
       }
     } catch (e) {
       if (uploaded.length) {
@@ -124,7 +151,11 @@ Deno.serve(async (req: Request) => {
       }
       try { await supabase.rpc('discard_public_order', { p_order_id: order.id }) } catch { /* upaya terbaik */ }
       console.error('submit-order upload', e)
-      return json({ ok: false, message: 'Gagal mengunggah lampiran. Silakan coba lagi.' }, 500)
+      const detail = (e as { message?: string } | null)?.message
+      return json({
+        ok: false,
+        message: detail ? `Gagal mengunggah lampiran: ${detail}` : 'Gagal mengunggah lampiran. Silakan coba lagi.',
+      }, 500)
     }
 
     return json({

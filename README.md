@@ -25,7 +25,8 @@ Tautan juga tampil di menu **Pengaturan → Link form customer** (ada tombol sal
   - Lampiran **Foto Magang** (gambar saja) dan **Struktur Organisasi Hotel** (gambar atau PDF), maksimal 10 MB per berkas, total 40 MB. **Video ditolak** berdasarkan MIME, ekstensi, dan magic bytes.
 - **Nama Pesanan** diisi admin (placeholder "Nama hotel training"). Untuk kiriman publik, otomatis mengikuti **Tempat PKL**.
 - **Waktu masuk, deadline, estimasi selesai, harga/diskon/DP, status pembayaran** hanya diatur admin.
-- Antrean FIFO dengan prioritas, papan produksi, riwayat, laporan ekspor Excel/CSV/PDF, nota cetak (80 mm/58 mm/A4), QR + kode lacak publik, dan WhatsApp.
+- Antrean FIFO dengan prioritas, papan produksi, riwayat, laporan ekspor Excel/CSV/TXT/PDF, nota cetak (80 mm/58 mm/A4), QR + kode lacak publik, dan WhatsApp.
+- **Pengambilan data oleh admin**: kiriman formulir publik masuk ke menu **Antrean FIFO** (`#/queue`), tersimpan di tabel `orders` Supabase (status `waiting`, bukan draft). Detail lengkap + lampiran dibuka di halaman detail; unduh seluruh data formulir (termasuk Nomor WhatsApp dan semua isian PKL) lewat **Laporan → Excel/CSV/TXT** (sheet/kolom "Data Formulir"; TXT berisi blok teks rapi per siswa) atau backup JSON di **Pengaturan**.
 - Setelah mengirim formulir, siswa langsung menerima nomor pesanan, kode lacak, tautan lacak, dan dapat mengisi formulir lagi.
 
 ## Status pengujian
@@ -45,7 +46,7 @@ Batas pengujian: PGlite memakai satu koneksi, jadi tes "tanpa double processing"
 ```
 src/            components, pages, layouts, hooks, services, lib, types, index.css
 supabase/
-  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports · 0006 publish_draft_fifo · 0007 public_phone
+  migrations/   0001 schema · 0002 functions (FIFO) · 0003 RLS+storage · 0004 seed · 0005 pkl_reports · 0006 publish_draft_fifo · 0007 public_phone · 0008 service_role_grants
   functions/    track-order (publik) · submit-order (publik) · _shared/{token,submission}.ts
   config.toml   signup dimatikan, verify_jwt=false untuk kedua fungsi publik
   seed_demo.sql data contoh opsional (awalan "DEMO")
@@ -69,7 +70,7 @@ Hanya **anon/publishable key** yang boleh ada di frontend. **Service role key ti
 1. Buat proyek di https://supabase.com lalu `supabase link --project-ref <REF>`.
 2. **Migrasi database**:
    - Proyek baru: jalankan isi `supabase/migrations/0001` → `0005` berurutan di SQL Editor (atau `supabase db push` bila riwayat migrasi masih kosong).
-   - Proyek yang sudah menjalankan 0001–0004 (mis. proyek orderFLOW lama): cukup jalankan **`20260101000005_pkl_reports.sql`**, lalu **`20260101000006_publish_draft_fifo.sql`** (urutan draft yang dipublikasikan selalu di belakang), dan **`20260101000007_public_phone.sql`** (menyimpan Nomor WhatsApp dari formulir publik). Ketiganya hanya menambah/mengganti definisi tanpa menghapus data lama.
+   - Proyek yang sudah menjalankan 0001–0004 (mis. proyek orderFLOW lama): cukup jalankan **`20260101000005_pkl_reports.sql`**, lalu **`20260101000006_publish_draft_fifo.sql`** (urutan draft yang dipublikasikan selalu di belakang), **`20260101000007_public_phone.sql`** (menyimpan Nomor WhatsApp dari formulir publik), dan **`20260101000008_service_role_grants.sql`** (mengembalikan hak akses `service_role` agar unggah lampiran tidak gagal `permission denied for table order_attachments`). Keempatnya hanya menambah/mengganti definisi tanpa menghapus data lama.
    - Jangan jalankan `supabase db push` pada proyek lama yang riwayat migrasinya belum tercatat — akan mencoba mengulang 0001–0004. Gunakan `supabase db query --remote --yes` dengan isi file migrasi baru.
 3. **Matikan pendaftaran publik**: Dashboard → Authentication → Sign In / Providers → nonaktifkan *Allow new users to sign up*.
 4. **Storage** dibuat oleh migrasi 0003:
@@ -99,9 +100,11 @@ supabase secrets set ALLOWED_ORIGINS="https://krisna-digital.github.io,https://d
 - **`submit-order`** — satu-satunya jalur kirim formulir publik:
   - menerima `multipart/form-data`: field `payload` (JSON teks formulir) + berkas `foto_magang` / `struktur_organisasi`;
   - memvalidasi teks (trim, batas panjang, semua opsional), validasi lampiran (gambar/PDF, tolak video, maks 10 MB/berkas, 10 foto + 3 struktur, total 40 MB), dan **magic bytes** untuk mencegah video yang diganti nama menjadi `.jpg`;
+  - menerima MIME generik/kosong dari browser HP (`application/octet-stream`, `application/zip`, MIME kosong) — jenis asli tetap ditentukan dari ekstensi + byte pertama, dan Content-Type disimpan sesuai jenis sebenarnya;
   - rate limit 6 pengiriman / 10 menit per IP (di-hash);
   - membuat antrean lewat RPC `create_public_order` (service role), mengunggah lampiran, dan membatalkan antrean lewat `discard_public_order` bila unggah gagal;
   - mengembalikan `order_code`, `tracking_token`, dan jumlah lampiran.
+- **Perbaikan unggah lampiran**: input berkas tidak memakai filter `accept` yang ketat (sebagian HP mengabaikan pilihan atau mengirim MIME generik), nama berkas dinormalkan sebelum dikirim, dan pesan galat server/gateway (413, 404, teks non-JSON) ditampilkan apa adanya ke siswa.
 - **`track-order`** — pelacakan publik:
   - hanya kode lacak acak 64-bit (`XXXX-XXXX-XXXX-XXXX`) yang valid; nomor pesanan tidak bisa dipakai;
   - hanya mengembalikan nomor pesanan, nama pesanan, tanggal masuk, status, riwayat waktu, estimasi, nama/WA usaha;
@@ -124,14 +127,15 @@ supabase secrets set ALLOWED_ORIGINS="https://krisna-digital.github.io,https://d
 1. Buka `https://krisna-digital.github.io/orderflow/#/form` di ponsel dan desktop:
    - kirim formulir kosong → berhasil, muncul nomor pesanan + kode lacak;
    - kirim sebagian data + foto → berhasil;
+   - kirim PDF di Struktur Organisasi → berhasil; PDF di Foto Magang → ditolak;
+   - unggah berkas yang MIME-nya generik (mis. dari HP) → tetap berhasil selama ekstensi & isi berkas gambar/PDF;
    - coba unggah video (mp4) atau video yang diganti nama `.jpg` → ditolak;
-   - kirim PDF di Struktur Organisasi → berhasil; PDF di Foto Magang → ditolak.
 2. Login admin → **Pengaturan**: cek link form customer, identitas, nomor WhatsApp, logo.
-3. Data kiriman publik masuk antrean paling belakang; **Nama Pesanan** = Tempat PKL; waktu masuk otomatis; harga/DP kosong.
+3. Data kiriman publik masuk antrean paling belakang (menu **Antrean FIFO**) dan tabel `orders`; **Nama Pesanan** = Tempat PKL; waktu masuk otomatis; harga/DP kosong. Nomor WhatsApp tampil di detail, riwayat, laporan, dan ikut terunduh di **Laporan → Excel/CSV/TXT** serta backup JSON.
 4. Ubah data admin (tambah Nama Pesanan, deadline, estimasi, harga/DP) → tersimpan.
 5. Buka link lacak dari halaman sukses → status tampil tanpa membocorkan data pribadi; kode salah → tidak ditemukan; >10 salah → 429.
 6. Uji FIFO: buat 3 kiriman → urutan sesuai waktu masuk; tunda (alasan wajib) → keluar antrean; lanjutkan → kembali ke posisi asli; ubah prioritas → tercatat di riwayat.
-7. Cetak nota 80 mm / 58 mm / A4; ekspor laporan Excel/CSV/PDF; uji WhatsApp.
+7. Cetak nota 80 mm / 58 mm / A4; ekspor laporan Excel/CSV/TXT/PDF; uji WhatsApp.
 8. Buka dua tab, ubah status di satu tab → tab lain ikut berubah (Realtime).
 
 ## 7. Aturan FIFO (di database, bukan frontend)

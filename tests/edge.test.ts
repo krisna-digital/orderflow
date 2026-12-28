@@ -97,6 +97,22 @@ describe('submit-order: validasi lampiran (gambar/PDF, video ditolak)', () => {
     expect(checkUpload('dokumen.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 10, 'struktur_organisasi')).toMatch(/gambar atau PDF/)
     expect(checkUpload('aneh.jpg', 'application/x-msdownload', 10, 'foto_magang')).toMatch(/tidak didukung/)
   })
+
+  it('menerima PDF/gambar dengan MIME generik dari browser HP (octet-stream, MIME kosong)', () => {
+    // Sebagian browser Android mengirim "application/octet-stream" untuk PDF/gambar
+    for (const [name, mime] of [
+      ['struktur.pdf', 'application/octet-stream'], ['struktur.pdf', ''], ['struktur.pdf', 'application/zip'],
+      ['foto.jpg', 'application/octet-stream'], ['foto.png', ''], ['foto.jpeg', 'binary/octet-stream'],
+      ['struktur.pdf', 'application/x-pdf'],
+    ] as const) {
+      expect(checkUpload(name, mime, 1024, name.startsWith('struktur') ? 'struktur_organisasi' : 'foto_magang')).toBeNull()
+    }
+    // Ekstensi berbahaya tetap ditolak walau MIME-nya generik
+    expect(checkUpload('klip.mp4', 'application/octet-stream', 1024, 'foto_magang')).toMatch(/Video tidak diizinkan/)
+    expect(checkUpload('skrip.exe', 'application/octet-stream', 1024, 'struktur_organisasi')).toMatch(/gambar atau PDF/)
+    // PDF tetap tidak boleh masuk Foto Magang
+    expect(checkUpload('dok.pdf', 'application/octet-stream', 1024, 'foto_magang')).toMatch(/gambar/i)
+  })
 })
 
 describe('submit-order: deteksi isi berkas (magic bytes)', () => {
@@ -108,6 +124,8 @@ describe('submit-order: deteksi isi berkas (magic bytes)', () => {
     expect(sniffFileKind(head('RIFF\x00\x00\x00\x00WEBP'))).toBe('webp')
     expect(sniffFileKind(head('BM123456'))).toBe('bmp')
     expect(sniffFileKind(head('%PDF-1.7'))).toBe('pdf')
+    expect(sniffFileKind(concat([0xef, 0xbb, 0xbf], head('%PDF-1.4')))).toBe('pdf')
+    expect(sniffFileKind(head('  \r\n%PDF-1.5'))).toBe('pdf')
     expect(sniffFileKind(concat([0, 0, 0, 0x18], head('ftypheic')))).toBe('heic')
     expect(sniffFileKind(concat([0, 0, 0, 0x1c], head('ftypavif')))).toBe('avif')
   })

@@ -4,7 +4,8 @@ import { canTransition, buildPublicTimeline, TRANSITIONS } from '../src/lib/stat
 import { computeTotals, parseRupiah } from '../src/lib/money'
 import { normalizePhone, waLink } from '../src/lib/whatsapp'
 import { sanitizeSearch, safeFileName, deadlineInfo } from '../src/lib/format'
-import { rangeBounds } from '../src/services/reports'
+import { rangeBounds, reportMatrix, formMatrix, formTxt, FORM_HEAD } from '../src/services/reports'
+import type { OrderRow } from '../src/types/db'
 
 const o = (priority: 'normal' | 'urgent' | 'very_urgent', t: string, seq: number) => ({ priority, received_at: t, seq })
 
@@ -63,5 +64,48 @@ describe('whatsapp & util', () => {
     const b = rangeBounds('week', undefined, undefined, new Date(2026, 11, 17)) // Kamis
     expect(b.from.getDay()).toBe(1)
     expect((b.to.getTime() - b.from.getTime()) / 86400000).toBe(7)
+  })
+  it('ekspor laporan memuat Nomor WhatsApp dan seluruh isian formulir PKL', () => {
+    const row = {
+      order_code: 'KD-260101-001', received_at: '2026-01-01T01:00:00Z', customer_name: 'Siti',
+      customer_phone: '081234567890', job_name: 'Hotel X', pkl_place: 'Hotel X', class_no: 'XII PH 1',
+      competency: 'Perhotelan', nis_nisn: '1234567890', pkl_period: 'Juli–September',
+      mentor_teacher: 'Bu Rina', head_of_program: 'Pak Andi', principal: 'Bu Sari',
+      vice_principal_curriculum: 'Pak Budi', vice_principal_humas: 'Bu Dewi', hrd_name: 'Pak Joko',
+      training_activity: 'Shift', morning_shift_tasks: 'Pagi', evening_shift_tasks: 'Sore',
+      status: 'waiting', priority: 'normal', deadline: null, completed_at: null,
+      total: 0, down_payment: 0, balance: 0, payment_status: 'unpaid',
+    } as OrderRow
+    expect(reportMatrix([row])[0][3]).toBe('081234567890')
+    const full = formMatrix([row])[0]
+    expect(full).toHaveLength(FORM_HEAD.length)
+    expect(full[FORM_HEAD.indexOf('Nomor WhatsApp')]).toBe('081234567890')
+    expect(full[FORM_HEAD.indexOf('Kompetensi Keahlian')]).toBe('Perhotelan')
+    expect(full[FORM_HEAD.indexOf('Tugas Shift Sore')]).toBe('Sore')
+  })
+  it('ekspor TXT berisi blok rapi tiap siswa dan membungkus teks panjang', () => {
+    const row = {
+      order_code: 'KD-260101-001', received_at: '2026-01-01T01:00:00Z', customer_name: 'Siti',
+      customer_phone: '081234567890', job_name: 'Hotel X', pkl_place: 'Hotel X', class_no: 'XII PH 1',
+      competency: 'Perhotelan', nis_nisn: '1234567890', pkl_period: 'Juli–September',
+      mentor_teacher: 'Bu Rina', head_of_program: 'Pak Andi', principal: 'Bu Sari',
+      vice_principal_curriculum: 'Pak Budi', vice_principal_humas: 'Bu Dewi', hrd_name: 'Pak Joko',
+      training_activity: 'Kegiatan pagi '.repeat(20).trim(), morning_shift_tasks: 'Pagi', evening_shift_tasks: 'Sore',
+      status: 'waiting', priority: 'normal', deadline: null, completed_at: null,
+      total: 150000, down_payment: 50000, balance: 100000, payment_status: 'partial',
+    } as OrderRow
+    const txt = formTxt([row], 'Rentang uji', new Date('2026-01-02T03:04:00Z'))
+    expect(txt).toContain('[1/1]  KD-260101-001')
+    expect(txt).toContain('Nomor WhatsApp')
+    expect(txt).toContain('081234567890')
+    expect(txt).toContain('Perhotelan')
+    expect(txt).toContain('Rp 150.000')
+    expect(txt).toContain('DP / sebagian')
+    expect(txt).toContain('1 data siswa')
+    expect(txt).toMatch(/\r\n/)
+    // teks panjang dibungkus sehingga baris tidak melebihi lebar tampilan
+    const maxLine = Math.max(...txt.split('\r\n').map((l) => l.length))
+    expect(maxLine).toBeLessThanOrEqual(100)
+    expect(formTxt([], 'Kosong')).toContain('Tidak ada data siswa')
   })
 })

@@ -5,15 +5,16 @@ import { FIELD_LABEL, FIELD_MAX, FIELD_PLACEHOLDER, sanitizeWhatsAppInput, type 
 interface Props {
   value: Partial<Record<PklFieldKey, string | null>>
   onChange: (key: PklFieldKey, value: string) => void
+  errors?: Partial<Record<PklFieldKey, string>>
 }
 
 /** Bagian formulir data siswa, PKL, penandatangan, dan kegiatan (dipakai form publik & admin). */
-export function PklFields({ value, onChange }: Props) {
+export function PklFields({ value, onChange, errors }: Props) {
   const text = (key: PklFieldKey, opts?: { textarea?: boolean; rows?: number; className?: string; hint?: string }) => {
     const phone = key === 'customer_phone'
     const handle = (raw: string) => onChange(key, phone ? sanitizeWhatsAppInput(raw).slice(0, FIELD_MAX[key]) : raw)
     return (
-      <Field label={FIELD_LABEL[key]} hint={opts?.hint} className={opts?.className}>
+      <Field label={FIELD_LABEL[key]} hint={opts?.hint} error={errors?.[key]} className={opts?.className}>
         {opts?.textarea ? (
           <Textarea
             value={value[key] ?? ''}

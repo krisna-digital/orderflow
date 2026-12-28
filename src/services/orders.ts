@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { sanitizeSearch } from '../lib/format'
+import { normalizeWhatsApp } from '../lib/pkl'
 import { ACTIVE_STATUSES } from '../lib/status'
 import type {
   Attachment, Order, OrderInput, OrderRow, OrderStatus, Priority, PriorityLog, StatusLog,
@@ -12,9 +13,19 @@ function unwrap<T>(res: { data: T | null; error: { message: string } | null }): 
   return res.data as T
 }
 
+/** Nomor WhatsApp admin juga selalu disimpan diawali 0 (bukan 62/+62). */
+function normalizePhoneInput(raw: string): string {
+  if (!raw.trim()) return ''
+  const wa = normalizeWhatsApp(raw)
+  if (!wa.ok) throw new Error(wa.error)
+  return wa.value
+}
+
 /** Payload ke RPC create_order: string kosong dipertahankan, database yang menormalkan. */
 function toPayload(i: Partial<OrderInput>): Record<string, unknown> {
-  return { ...i }
+  const out: Record<string, unknown> = { ...i }
+  if (typeof out.customer_phone === 'string') out.customer_phone = normalizePhoneInput(out.customer_phone)
+  return out
 }
 
 export async function createOrder(input: OrderInput, draft = false): Promise<Order> {
@@ -25,7 +36,11 @@ export async function createOrder(input: OrderInput, draft = false): Promise<Ord
 export async function updateOrder(id: string, patch: Partial<OrderInput>): Promise<void> {
   const clean: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(patch)) {
-    clean[k] = typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v
+    if (k === 'customer_phone' && typeof v === 'string') {
+      clean[k] = normalizePhoneInput(v) || null
+    } else {
+      clean[k] = typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v
+    }
   }
   const res = await supabase.from('orders').update(clean).eq('id', id)
   if (res.error) throw new Error(res.error.message)
@@ -125,7 +140,7 @@ export async function fetchHistory(f: HistoryFilter): Promise<{ rows: OrderRow[]
   let q = supabase.from('orders').select(SELECT, { count: 'exact' })
     .in('status', f.status ? [f.status] : ['completed', 'cancelled']).is('deleted_at', null)
   const term = sanitizeSearch(f.q)
-  if (term) q = q.or(`order_code.ilike.%${term}%,customer_name.ilike.%${term}%,job_name.ilike.%${term}%,pkl_place.ilike.%${term}%`)
+  if (term) q = q.or(`order_code.ilike.%${term}%,customer_name.ilike.%${term}%,customer_phone.ilike.%${term}%,job_name.ilike.%${term}%,pkl_place.ilike.%${term}%`)
   if (f.from) q = q.gte('received_at', new Date(`${f.from}T00:00:00`).toISOString())
   if (f.to) q = q.lt('received_at', new Date(new Date(`${f.to}T00:00:00`).getTime() + 86_400_000).toISOString())
   const from = (f.page - 1) * f.pageSize

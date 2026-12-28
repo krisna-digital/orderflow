@@ -7,6 +7,7 @@ import { PayBadge } from './badges'
 import { PklFields } from './PklFields'
 import { AttachmentPicker, type SelectedFile } from './AttachmentPicker'
 import { computeTotals, formatRupiah } from '../lib/money'
+import { normalizeWhatsApp } from '../lib/pkl'
 import { fromLocalInput, toLocalInput } from '../lib/format'
 import type { UploadFile } from '../services/files'
 import type { OrderInput } from '../types/db'
@@ -28,6 +29,10 @@ export function validateInput(v: OrderInput): Errors {
   const t = computeTotals(v.price, v.discount, v.down_payment)
   if (v.discount > v.price) e.discount = 'Diskon tidak boleh melebihi harga'
   else if (v.down_payment > t.total) e.down_payment = 'DP tidak boleh melebihi total'
+  if (v.customer_phone.trim()) {
+    const wa = normalizeWhatsApp(v.customer_phone)
+    if (!wa.ok) e.customer_phone = wa.error
+  }
   return e
 }
 
@@ -81,7 +86,7 @@ export function OrderForm({ initial, mode, onSubmit, onDraft, submitting }: {
         </Field>
       </Section>
 
-      <PklFields value={v} onChange={(k, val) => set(k, val)} />
+      <PklFields value={v} onChange={(k, val) => set(k, val)} errors={errors} />
 
       <Section title="Waktu (diatur admin)" icon={Clock}>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -53,6 +53,20 @@ grant select, update                 on public.orders to authenticated;
 grant select on public.order_status_logs, public.order_priority_logs, public.tracking_tokens,
                 public.audit_logs, public.admin_profile, public.v_queue to authenticated;
 
+-- service_role (Edge Function) sebelumnya kehilangan hak SELECT/INSERT/UPDATE/DELETE
+-- karena grant default Supabase digantikan grant di atas. Lihat 0008_service_role_grants.
+grant select, insert, update, delete on
+  public.orders, public.order_attachments, public.order_status_logs, public.order_priority_logs,
+  public.tracking_tokens, public.app_settings, public.admin_profile, public.order_counters, public.rate_limits
+to service_role;
+grant select on public.v_queue to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- grant default Supabase untuk tabel baru: service_role harus tetap mendapat akses penuh
+alter default privileges in schema public grant select, insert, update, delete on tables to service_role;
+alter default privileges in schema public grant usage, select on sequences to service_role;
+alter default privileges in schema public grant execute on functions to service_role;
+
 grant execute on function
   public.is_admin(), public.priority_rank(public.order_priority),
   public.create_order(jsonb, boolean), public.publish_draft(uuid), public.take_next_order(),

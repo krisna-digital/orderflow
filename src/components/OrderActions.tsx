@@ -194,6 +194,7 @@ export function QuickView({ order, onClose, actions }: { order: OrderRow | null;
           <div className="flex flex-wrap gap-2"><StatusBadge status={o.status} /><PriorityBadge priority={o.priority} /><PayBadge status={o.payment_status} /></div>
           <dl className="divide-y divide-line">
             <InfoRow label="Nama"><span className="inline-flex items-center gap-1.5"><User className="h-4 w-4 text-muted" />{o.customer_name || '—'}</span></InfoRow>
+            <InfoRow label="Nomor WhatsApp">{o.customer_phone || '—'}</InfoRow>
             <InfoRow label="Nama Pesanan">{o.job_name || o.pkl_place || '—'}</InfoRow>
             <InfoRow label="Tempat PKL">{o.pkl_place || '—'}</InfoRow>
             <InfoRow label="Kelas / No. Absen">{o.class_no || '—'}</InfoRow>

@@ -9,6 +9,9 @@ export interface SelectedFile {
 }
 
 const PREVIEWABLE = /^image\/(jpeg|jpg|png|webp|gif|bmp|avif)$/i
+const isPdfFile = (f: File) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name)
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i
+const isImageFile = (f: File) => f.type.startsWith('image/') || IMAGE_EXT_RE.test(f.name)
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
 
 export function AttachmentPicker({ kind, items, onChange, className }: {
@@ -73,11 +76,12 @@ export function AttachmentPicker({ kind, items, onChange, className }: {
             {busy ? 'Memproses berkas…' : `Pilih ${rule.label.toLowerCase()}`}
           </span>
           <span className="text-xs text-muted">{items.length}/{rule.maxFiles} berkas dipilih</span>
+          {/* Tanpa atribut `accept`: sebagian HP/Android mengirim MIME generik atau
+              mengabaikan pilihan bila filter ketat; validasi tetap di klien + server. */}
           <input
             ref={inputRef}
             id={inputId}
             type="file"
-            accept={rule.accept}
             multiple={rule.maxFiles > 1}
             className="sr-only"
             onChange={(e) => void addFiles(e.target.files)}
@@ -95,9 +99,11 @@ export function AttachmentPicker({ kind, items, onChange, className }: {
               <li key={it.id} className="flex items-center gap-3 rounded-xl border border-line p-2">
                 {image
                   ? <img src={image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-                  : it.file.type === 'application/pdf'
+                  : isPdfFile(it.file)
                     ? <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted"><FileText className="h-5 w-5" /></span>
-                    : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted"><FileImage className="h-5 w-5" /></span>}
+                    : isImageFile(it.file)
+                      ? <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted"><FileImage className="h-5 w-5" /></span>
+                      : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-subtle text-muted"><FileText className="h-5 w-5" /></span>}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{it.file.name}</p>
                   <p className="text-xs text-muted">{formatSize(it.file.size)}</p>

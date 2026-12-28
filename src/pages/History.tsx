@@ -24,7 +24,7 @@ export default function History() {
       <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative sm:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-          <Input type="search" className="pl-9" placeholder="Cari nomor antrean, nama, hotel" value={qInput} onChange={(e) => setQInput(e.target.value)} aria-label="Cari" />
+          <Input type="search" className="pl-9" placeholder="Cari nomor antrean, nama, hotel, WhatsApp" value={qInput} onChange={(e) => setQInput(e.target.value)} aria-label="Cari" />
         </div>
         <Select value={f.status} onChange={(e) => upd({ status: e.target.value as HistoryFilter['status'] })} aria-label="Status">
           <option value="">Selesai &amp; batal</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option>
@@ -44,13 +44,14 @@ export default function History() {
             <div className="card hidden overflow-hidden md:block">
               <table className="w-full text-left text-sm">
                 <thead className="bg-subtle text-xs uppercase text-muted"><tr>
-                  <th className="px-4 py-3">No. Antrean</th><th className="px-4 py-3">Nama</th><th className="px-4 py-3">Nama Pesanan</th>
+                  <th className="px-4 py-3">No. Antrean</th><th className="px-4 py-3">Nama</th><th className="px-4 py-3">WhatsApp</th><th className="px-4 py-3">Nama Pesanan</th>
                   <th className="px-4 py-3">Diterima</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Total</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {data.rows.map((o) => (
                     <tr key={o.id} className="hover:bg-subtle">
                       <td className="px-4 py-3 font-mono font-semibold"><Link to={`/orders/${o.id}`} className="text-brand">{o.order_code}</Link></td>
                       <td className="max-w-[12rem] truncate px-4 py-3">{o.customer_name || 'Tanpa nama'}</td>
+                      <td className="whitespace-nowrap px-4 py-3">{o.customer_phone || '—'}</td>
                       <td className="max-w-[14rem] truncate px-4 py-3">{o.job_name || o.pkl_place || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-3">{formatDateTime(o.received_at)}</td>
                       <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
@@ -66,6 +67,7 @@ export default function History() {
                 <li key={o.id}><Link to={`/orders/${o.id}`} className="card block p-3.5 active:scale-[0.99]">
                   <div className="flex items-start justify-between gap-2"><p className="font-mono text-xs font-semibold text-brand">{o.order_code}</p><StatusBadge status={o.status} short /></div>
                   <p className="mt-1 truncate font-semibold">{o.customer_name || 'Tanpa nama'}</p>
+                  {o.customer_phone && <p className="truncate text-xs text-muted">WA {o.customer_phone}</p>}
                   <p className="truncate text-sm text-muted">{o.job_name || o.pkl_place || 'Tanpa nama pesanan'}</p>
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted"><span>{formatDateTime(o.received_at)}</span><span className="flex items-center gap-2"><PayBadge status={o.payment_status} /><b className="text-ink">{formatRupiah(o.total)}</b></span></div>
                 </Link></li>

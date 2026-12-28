@@ -56,12 +56,16 @@ export const UPLOAD_RULES: Record<UploadKind, {
 }
 
 const IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'heic', 'heif', 'avif'] as const
+// Alias MIME yang dikirim sebagian browser/Android untuk gambar & PDF
 const IMAGE_MIME = [
-  'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/webp', 'image/gif',
+  'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp', 'image/gif',
   'image/bmp', 'image/x-ms-bmp', 'image/heic', 'image/heif', 'image/avif',
+  'image/heic-sequence', 'image/heif-sequence', 'image/avif-sequence',
 ] as const
 const PDF_EXT = ['pdf'] as const
-const PDF_MIME = ['application/pdf'] as const
+const PDF_MIME = ['application/pdf', 'application/x-pdf', 'application/acrobat', 'application/x-acrobat'] as const
+/** Tipe generik yang tidak memberi informasi (MIME kosong/tak dikenal): lolos bila ekstensi dikenal. */
+const GENERIC_MIME = ['application/octet-stream', 'binary/octet-stream', 'application/unknown', 'application/zip'] as const
 const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'avi', 'mkv', 'webm', '3gp', 'flv', 'wmv', 'mpeg', 'mpg', 'ts'] as const
 
 export function fileExt(name: string): string {
@@ -105,7 +109,9 @@ export function checkUpload(name: string, mime: string, size: number, kind: Uplo
   const allowedExt: readonly string[] = kind === 'foto_magang' ? IMAGE_EXT : [...IMAGE_EXT, ...PDF_EXT]
   const allowedMime: readonly string[] = kind === 'foto_magang' ? IMAGE_MIME : [...IMAGE_MIME, ...PDF_MIME]
   if (!allowedExt.includes(ext)) return `Format berkas "${name}" tidak didukung.`
-  if (type && type !== 'application/octet-stream' && !allowedMime.includes(type)) {
+  // MIME kosong/generik diperbolehkan: jenis asli tetap diperiksa dari byte pertama di server.
+  const generic = !type || (GENERIC_MIME as readonly string[]).includes(type) || type === 'application/zip'
+  if (!generic && !allowedMime.includes(type)) {
     return `Tipe berkas "${name}" tidak didukung.`
   }
   return null
@@ -132,6 +138,7 @@ export function normalizeWhatsApp(input: string): { ok: true; value: string } | 
 /** Filter input Nomor WhatsApp saat diketik/di-paste: hanya angka, prefix 62/+62/8 → 0. */
 export function sanitizeWhatsAppInput(input: string): string {
   let digits = input.replace(/\D/g, '')
+  // "+62" (plus ikut terbuang menjadi "62") dan "62" diubah menjadi 0
   if (digits.startsWith('62')) digits = '0' + digits.slice(2)
   else if (digits.startsWith('8')) digits = '0' + digits
   return digits
@@ -181,11 +188,19 @@ export function sniffFileKind(bytes: Uint8Array): SniffKind | null {
   if (bytes.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'webp'
   if (bytes.length >= 2 && ascii(0, 2) === 'BM') return 'bmp'
   if (bytes.length >= 5 && ascii(0, 5) === '%PDF-') return 'pdf'
+  // Toleransi BOM (EF BB BF) / spasi di awal berkas yang diunggah sebagai PDF
+  if (bytes.length >= 5) {
+    let i = 0
+    if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) i = 3
+    while (i < bytes.length && (bytes[i] === 0x20 || bytes[i] === 0x09 || bytes[i] === 0x0a || bytes[i] === 0x0d)) i++
+    if (i + 5 <= bytes.length && ascii(i, 5) === '%PDF-') return 'pdf'
+  }
   if (bytes.length >= 12 && ascii(4, 4) === 'ftyp') {
     const brand = ascii(8, 4).toLowerCase()
     if (['heic', 'heix', 'hevc', 'hevx', 'mif1', 'msf1'].includes(brand)) return 'heic'
     if (['avif', 'avis'].includes(brand)) return 'avif'
   }
+  // Tanda tangan lain (mis. MP4/MOV video, TIFF) sengaja tidak dikenali
   return null
 }
 
